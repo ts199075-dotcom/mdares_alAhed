@@ -13,6 +13,7 @@ import {
   Textarea,
   useToast,
 } from '../ui/Primitives';
+import { PhotoUploader } from '../ui/PhotoUploader';
 import { calculateAge } from '../../lib/helpers';
 import { saveAssistant, saveServant } from '../../lib/db';
 import type {
@@ -45,6 +46,7 @@ export function ServantsView({
   const [form, setForm] = useState({
     fullNameAr: '',
     email: '',
+    photoUrl: '',
     phone: '',
     birthDate: '',
     address: '',
@@ -62,6 +64,7 @@ export function ServantsView({
     setForm({
       fullNameAr: '',
       email: '',
+      photoUrl: '',
       phone: '',
       birthDate: '',
       address: '',
@@ -81,6 +84,7 @@ export function ServantsView({
     setForm({
       fullNameAr: s.fullNameAr,
       email: s.email || '',
+      photoUrl: s.photoUrl || '',
       phone: s.phone,
       birthDate: s.birthDate || '',
       address: s.address || '',
@@ -175,6 +179,12 @@ export function ServantsView({
         title={editing ? `تعديل ${editing.fullNameAr}` : `إضافة ${getServantTerm(serviceId)}`}
       >
         <form onSubmit={handleSave} className="space-y-4">
+          <PhotoUploader
+            name={form.fullNameAr || getServantTerm(serviceId)}
+            value={form.photoUrl}
+            onChange={(nextUrl) => setForm({ ...form, photoUrl: nextUrl })}
+            label={`صورة ${getServantTerm(serviceId)}`}
+          />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="الاسم الكامل" required>
               <Input required value={form.fullNameAr} onChange={(e) => setForm({ ...form, fullNameAr: e.target.value })} />
@@ -258,6 +268,7 @@ export function AssistantsView({
   const [form, setForm] = useState({
     fullNameAr: '',
     email: '',
+    photoUrl: '',
     phone: '',
     permissions: [] as PermissionKey[],
     status: 'active' as Assistant['status'],
@@ -266,7 +277,7 @@ export function AssistantsView({
 
   const openAdd = () => {
     setEditing(null);
-    setForm({ fullNameAr: '', email: '', phone: '', permissions: [], status: 'active', notes: '' });
+    setForm({ fullNameAr: '', email: '', photoUrl: '', phone: '', permissions: [], status: 'active', notes: '' });
     setModalOpen(true);
   };
 
@@ -275,6 +286,7 @@ export function AssistantsView({
     setForm({
       fullNameAr: a.fullNameAr,
       email: a.email,
+      photoUrl: a.photoUrl || '',
       phone: a.phone || '',
       permissions: a.permissions || [],
       status: a.status,
@@ -330,10 +342,13 @@ export function AssistantsView({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {assistants.map((a) => (
             <div key={a.id} className="surface-card rounded-2xl p-5 space-y-3">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h3 className="font-bold text-base">{a.fullNameAr}</h3>
-                  <p className="text-xs text-[var(--text-secondary)]" dir="ltr">{a.email}</p>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Avatar name={a.fullNameAr} src={a.photoUrl} size="md" />
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-base truncate">{a.fullNameAr}</h3>
+                    <p className="text-xs text-[var(--text-secondary)] truncate" dir="ltr">{a.email}</p>
+                  </div>
                 </div>
                 <StatusText status={a.status} />
               </div>
@@ -353,6 +368,12 @@ export function AssistantsView({
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="محرر صلاحيات الأمين المساعد">
         <form onSubmit={handleSave} className="space-y-5">
+          <PhotoUploader
+            name={form.fullNameAr || 'أمين مساعد'}
+            value={form.photoUrl}
+            onChange={(nextUrl) => setForm({ ...form, photoUrl: nextUrl })}
+            label="صورة الأمين المساعد"
+          />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="الاسم الكامل" required>
               <Input required value={form.fullNameAr} onChange={(e) => setForm({ ...form, fullNameAr: e.target.value })} />

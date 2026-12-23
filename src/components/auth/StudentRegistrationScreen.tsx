@@ -5,6 +5,7 @@ import { auth, googleProvider } from '../../lib/firebase';
 import { fetchCustomFields, submitRegistrationRequest } from '../../lib/db';
 import { calculateAge, getHobbiesByService } from '../../lib/helpers';
 import { ChurchLogo } from '../ui/ChurchLogo';
+import { PhotoUploader } from '../ui/PhotoUploader';
 import { Button, Field, Input, Select, Textarea, useToast } from '../ui/Primitives';
 import type { CustomRegistrationField, ServiceId } from '../../types';
 import { getServiceLabel } from '../../types';
@@ -33,6 +34,7 @@ export function StudentRegistrationScreen({
   const [targetService, setTargetService] = useState<ServiceId>(serviceId);
   const [selectedHobbies, setSelectedHobbies] = useState<string[]>([]);
   const [extraHobbies, setExtraHobbies] = useState('');
+  const [photoUrl, setPhotoUrl] = useState('');
 
   const [form, setForm] = useState({
     fullNameAr: '',
@@ -106,6 +108,7 @@ export function StudentRegistrationScreen({
         submitterUid: activeUid,
         fullNameAr: form.fullNameAr.trim(),
         fullNameEn: form.fullNameEn.trim(),
+        photoUrl: photoUrl || '',
         birthDate: form.birthDate,
         gender: targetService === 'boys' ? 'male' : 'female',
         address: form.address.trim(),
@@ -182,7 +185,7 @@ export function StudentRegistrationScreen({
                 {targetService === 'boys' ? 'استمارة تسجيل مخدوم جديد' : 'استمارة تسجيل مخدومة جديدة'}
               </h1>
               <p className="text-xs text-[var(--text-secondary)] mt-1">
-                {getServiceLabel(targetService)} · إعدادي وثانوي
+                كنيسة الملاك ميخائيل والأمير تادرس الشطبي · {targetService === 'boys' ? 'ولاد الأمير' : 'بنات الأمير'} (إعدادي وثانوي)
               </p>
             </div>
           </div>
@@ -245,6 +248,12 @@ export function StudentRegistrationScreen({
                   سيتم توجيه طلبك تلقائياً إلى {getServiceLabel(targetService)}
                 </p>
               </div>
+              <PhotoUploader
+                name={form.fullNameAr || 'مخدوم'}
+                value={photoUrl}
+                onChange={setPhotoUrl}
+                label="صورة البروفايل (اختياري)"
+              />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field label="الاسم الكامل بالعربية" required>
                   <Input

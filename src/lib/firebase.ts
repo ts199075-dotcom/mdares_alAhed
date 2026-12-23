@@ -13,7 +13,7 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 export const BOOTSTRAPPED_OWNER_EMAIL = 'ts199075@gmail.com';
 
 export const SERVICE_ADMIN_EMAILS: Record<string, 'boys' | 'girls'> = {
-  'romany@mail.com': 'boys',
+  'romany@gmail.com': 'boys',
   'catrin@gmail.com': 'girls',
 };
 
@@ -24,7 +24,7 @@ export function getAssignedAdminService(email?: string | null): 'boys' | 'girls'
 
 export function getAssignedAdminName(email?: string | null): string {
   const key = email?.trim().toLowerCase();
-  if (key === 'romany@mail.com') return 'أ. روماني';
+  if (key === 'romany@gmail.com') return 'أ. روماني';
   if (key === 'catrin@gmail.com') return 'أ. كاترين';
   return 'أمين الخدمة';
 }

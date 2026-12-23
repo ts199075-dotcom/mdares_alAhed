@@ -356,6 +356,7 @@ export async function reviewRegistrationRequest(
               uid: req.submitterUid,
               email: req.email || '',
               displayName: req.fullNameAr,
+              photoUrl: req.photoUrl || '',
               serviceId: req.serviceId,
               role: isServant ? 'servant' : 'student',
               status: 'active',
@@ -536,26 +537,160 @@ export async function saveAcademicYear(
   }
 }
 
+export const DEFAULT_SERVICE_CLASSES: Array<{
+  key: string;
+  nameAr: string;
+  stage: 'middle' | 'high';
+  grade: string;
+}> = [
+  { key: 'middle_1', nameAr: 'أولى إعدادي', stage: 'middle', grade: 'الأول الإعدادي' },
+  { key: 'middle_2', nameAr: 'تانية إعدادي', stage: 'middle', grade: 'الثاني الإعدادي' },
+  { key: 'middle_3', nameAr: 'تالتة إعدادي', stage: 'middle', grade: 'الثالث الإعدادي' },
+  { key: 'high_1', nameAr: 'أولى ثانوي', stage: 'high', grade: 'الأول الثانوي' },
+  { key: 'high_2', nameAr: 'تانية ثانوي', stage: 'high', grade: 'الثاني الثانوي' },
+  { key: 'high_3', nameAr: 'تالتة ثانوي', stage: 'high', grade: 'الثالث الثانوي' },
+];
+
+export function getDefaultClassId(serviceId: ServiceId, key: string): string {
+  return `${serviceId}_class_${key}`;
+}
+
+export async function ensureDefaultClasses(
+  serviceId: ServiceId,
+  actor: UserProfile,
+  existingClasses: ServiceClass[] = []
+): Promise<number> {
+  const existingIds = new Set(existingClasses.map((c) => c.id));
+  const existingNames = new Set(
+    existingClasses.map((c) => c.nameAr.trim().replace(/\s+/g, ' '))
+  );
+  const existingGrades = new Set(
+    existingClasses.map((c) => c.grade.trim().replace(/\s+/g, ' '))
+  );
+
+  let createdCount = 0;
+  try {
+    for (const def of DEFAULT_SERVICE_CLASSES) {
+      const classId = getDefaultClassId(serviceId, def.key);
+      if (
+        existingIds.has(classId) ||
+        existingNames.has(def.nameAr) ||
+        existingGrades.has(def.grade)
+      ) {
+        continue;
+      }
+      const ref = doc(db, 'classes', classId);
+      const snap = await getDoc(ref);
+      if (snap.exists()) continue;
+
+      await setDoc(ref, {
+        serviceId,
+        nameAr: def.nameAr,
+        stage: def.stage,
+        grade: def.grade,
+        academicYear: '2026-2027',
+        servantIds: [],
+        assistantServantIds: [],
+        meetingDay: 'الجمعة',
+        room: '',
+        notes: '',
+        isActive: true,
+        createdBy: actor.uid,
+        createdAt: nowIso(),
+        updatedAt: nowIso(),
+      });
+      createdCount += 1;
+    }
+
+    if (createdCount > 0) {
+      await logActivity({
+        serviceId,
+        actor,
+        action: 'إضافة الفصول الأساسية الستة',
+        targetType: 'classes',
+        details: `تمت إضافة ${createdCount} فصل دراسي (إعدادي وثانوي)`,
+      });
+    }
+    return createdCount;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'classes');
+  }
+}
+
+export async function updateMyProfilePhoto(
+  user: UserProfile,
+  photoUrl: string,
+  linkedStudentId?: string,
+  linkedServantId?: string
+): Promise<void> {
+  const ts = nowIso();
+  try {
+    await updateDoc(doc(db, 'users', user.uid), {
+      photoUrl,
+      updatedAt: ts,
+    });
+    if (linkedStudentId) {
+      try {
+        await updateDoc(doc(db, 'students', linkedStudentId), {
+          photoUrl,
+          updatedAt: ts,
+        });
+      } catch (err) {
+        console.warn('Linked student photo sync skipped:', err);
+      }
+    }
+    if (linkedServantId) {
+      try {
+        await updateDoc(doc(db, 'servants', linkedServantId), {
+          photoUrl,
+          updatedAt: ts,
+        });
+      } catch (err) {
+        console.warn('Linked servant photo sync skipped:', err);
+      }
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}`);
+  }
+}
+
 export async function createOrGetAttendanceSession(
   serviceId: ServiceId,
   date: string,
   title: string,
   academicYear: string,
-  actor: UserProfile
+  actor: UserProfile,
+  extras?: { lessonTitle?: string; lessonSummary?: string; photos?: string[]; notes?: string }
 ): Promise<AttendanceSession> {
   const sessionId = sanitizeId(`${serviceId}_${date}`);
   const ref = doc(db, 'attendanceSessions', sessionId);
   try {
     const snap = await getDoc(ref);
     if (snap.exists()) {
-      return { id: snap.id, ...(snap.data() as Omit<AttendanceSession, 'id'>) };
+      const existing = { id: snap.id, ...(snap.data() as Omit<AttendanceSession, 'id'>) };
+      if (extras || (title && title !== existing.title)) {
+        const mergedUpdates: Partial<AttendanceSession> = {
+          title: title || existing.title,
+          ...(extras?.lessonTitle !== undefined ? { lessonTitle: extras.lessonTitle } : {}),
+          ...(extras?.lessonSummary !== undefined ? { lessonSummary: extras.lessonSummary } : {}),
+          ...(extras?.photos !== undefined ? { photos: extras.photos.slice(0, 8) } : {}),
+          ...(extras?.notes !== undefined ? { notes: extras.notes } : {}),
+          updatedAt: nowIso(),
+        };
+        await updateDoc(ref, mergedUpdates);
+        return { ...existing, ...mergedUpdates };
+      }
+      return existing;
     }
-    const payload = {
+    const payload: Omit<AttendanceSession, 'id'> = {
       serviceId,
       date,
       title: title || `اجتماع الجمعة ${date}`,
+      lessonTitle: extras?.lessonTitle || '',
+      lessonSummary: extras?.lessonSummary || '',
+      photos: extras?.photos ? extras.photos.slice(0, 8) : [],
       academicYear,
-      notes: '',
+      notes: extras?.notes || '',
       createdBy: actor.uid,
       createdAt: nowIso(),
       updatedAt: nowIso(),
@@ -575,6 +710,47 @@ export async function createOrGetAttendanceSession(
   }
 }
 
+export async function updateAttendanceSessionDetails(
+  serviceId: ServiceId,
+  session: AttendanceSession,
+  updates: {
+    title?: string;
+    lessonTitle?: string;
+    lessonSummary?: string;
+    photos?: string[];
+    notes?: string;
+  },
+  actor: UserProfile
+): Promise<void> {
+  const ref = doc(db, 'attendanceSessions', session.id);
+  try {
+    await setDoc(
+      ref,
+      {
+        serviceId,
+        date: session.date,
+        title: updates.title ?? session.title,
+        lessonTitle: updates.lessonTitle ?? session.lessonTitle ?? '',
+        lessonSummary: updates.lessonSummary ?? session.lessonSummary ?? '',
+        photos: (updates.photos ?? session.photos ?? []).slice(0, 8),
+        notes: updates.notes ?? session.notes ?? '',
+        updatedAt: nowIso(),
+      },
+      { merge: true }
+    );
+    await logActivity({
+      serviceId,
+      actor,
+      action: 'تحديث تفاصيل وصور يوم الخدمة',
+      targetType: 'attendanceSessions',
+      targetId: session.id,
+      details: `${session.date} — ${updates.lessonTitle || session.title}`,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `attendanceSessions/${session.id}`);
+  }
+}
+
 export async function saveAttendanceBatch(
   serviceId: ServiceId,
   session: AttendanceSession,
@@ -590,26 +766,30 @@ export async function saveAttendanceBatch(
   actor: UserProfile
 ): Promise<void> {
   try {
-    const batch = writeBatch(db);
-    for (const row of rows) {
-      const recordId = sanitizeId(`${session.id}_${row.studentId}`);
-      const ref = doc(db, 'attendanceRecords', recordId);
-      batch.set(ref, {
-        serviceId,
-        sessionId: session.id,
-        date: session.date,
-        studentId: row.studentId,
-        classId: row.classId || '',
-        servicePresent: Boolean(row.servicePresent),
-        liturgyPresent: Boolean(row.liturgyPresent),
-        communionPresent: Boolean(row.communionPresent),
-        tunicPresent: serviceId === 'boys' ? Boolean(row.tunicPresent) : false,
-        notes: (row.notes || '').slice(0, 280),
-        recordedBy: actor.uid,
-        updatedAt: nowIso(),
-      });
+    const CHUNK_SIZE = 400;
+    for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+      const slice = rows.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      for (const row of slice) {
+        const recordId = sanitizeId(`${session.id}_${row.studentId}`);
+        const ref = doc(db, 'attendanceRecords', recordId);
+        batch.set(ref, {
+          serviceId,
+          sessionId: session.id,
+          date: session.date,
+          studentId: row.studentId,
+          classId: row.classId || '',
+          servicePresent: Boolean(row.servicePresent),
+          liturgyPresent: Boolean(row.liturgyPresent),
+          communionPresent: Boolean(row.communionPresent),
+          tunicPresent: serviceId === 'boys' ? Boolean(row.tunicPresent) : false,
+          notes: (row.notes || '').slice(0, 280),
+          recordedBy: actor.uid,
+          updatedAt: nowIso(),
+        });
+      }
+      await batch.commit();
     }
-    await batch.commit();
     await logActivity({
       serviceId,
       actor,
@@ -687,6 +867,51 @@ export async function reviewPreparation(
       targetType: 'preparations',
       targetId: prep.id,
       details: `${prep.title} (${status})`,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `preparations/${prep.id}`);
+  }
+}
+
+export async function updatePreparationContent(
+  prep: Preparation,
+  updates: { title: string; content: string; notes: string; serviceDate: string; status?: Preparation['status'] },
+  actor: UserProfile
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'preparations', prep.id), {
+      title: updates.title.trim(),
+      content: updates.content.trim(),
+      notes: updates.notes.trim(),
+      serviceDate: updates.serviceDate,
+      ...(updates.status ? { status: updates.status } : {}),
+      version: (prep.version || 1) + 1,
+      reviewedBy: actor.uid,
+      updatedAt: nowIso(),
+    });
+    await addDoc(collection(db, 'preparations', prep.id, 'comments'), {
+      authorUid: actor.uid,
+      authorName: actor.displayName,
+      authorRole: actor.role,
+      message: 'تم تعديل محتوى التحضير من قِبل أمين الخدمة.',
+      createdAt: nowIso(),
+    });
+    await createNotification({
+      serviceId: prep.serviceId,
+      recipientUid: prep.servantUid,
+      category: 'preparation_edited',
+      title: 'تم تعديل التحضير الأسبوعي',
+      message: `قام ${actor.displayName} بتعديل تحضير "${updates.title.trim()}".`,
+      relatedType: 'preparations',
+      relatedId: prep.id,
+    });
+    await logActivity({
+      serviceId: prep.serviceId,
+      actor,
+      action: 'تعديل تحضير خادم',
+      targetType: 'preparations',
+      targetId: prep.id,
+      details: updates.title.trim(),
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `preparations/${prep.id}`);
@@ -921,14 +1146,14 @@ export async function fetchServiceDashboardBundle(serviceId: ServiceId, user: Us
     user.role === 'admin' ? fetchServiceCollection<Assistant>('assistants', serviceId, 50) : Promise.resolve([] as Assistant[]),
     fetchServiceCollection<ServiceClass>('classes', serviceId, 80),
     fetchServiceCollection<AcademicYear>('academicYears', serviceId, 30),
-    fetchServiceCollection<AttendanceSession>('attendanceSessions', serviceId, 120),
-    fetchServiceCollection<AttendanceRecord>('attendanceRecords', serviceId, 1000).catch(() => [] as AttendanceRecord[]),
-    isStaff ? fetchServiceCollection<Preparation>('preparations', serviceId, 150) : Promise.resolve([] as Preparation[]),
-    isStaff ? fetchServiceCollection<AbsenceRequest>('absenceRequests', serviceId, 120) : Promise.resolve([] as AbsenceRequest[]),
-    fetchServiceCollection<Announcement>('announcements', serviceId, 100),
-    isStaff ? fetchServiceCollection<RegistrationRequest>('registrationRequests', serviceId, 150) : Promise.resolve([] as RegistrationRequest[]),
-    isStaff ? fetchServiceCollection<RewardRecord>('rewards', serviceId, 200) : Promise.resolve([] as RewardRecord[]),
-    isStaff ? fetchServiceCollection<FollowUpRecord>('followUps', serviceId, 200).catch(() => [] as FollowUpRecord[]) : Promise.resolve([] as FollowUpRecord[]),
+    fetchServiceCollection<AttendanceSession>('attendanceSessions', serviceId, 300),
+    fetchServiceCollection<AttendanceRecord>('attendanceRecords', serviceId, 2000).catch(() => [] as AttendanceRecord[]),
+    isStaff ? fetchServiceCollection<Preparation>('preparations', serviceId, 300) : Promise.resolve([] as Preparation[]),
+    isStaff ? fetchServiceCollection<AbsenceRequest>('absenceRequests', serviceId, 150) : Promise.resolve([] as AbsenceRequest[]),
+    fetchServiceCollection<Announcement>('announcements', serviceId, 120),
+    isStaff ? fetchServiceCollection<RegistrationRequest>('registrationRequests', serviceId, 200) : Promise.resolve([] as RegistrationRequest[]),
+    isStaff ? fetchServiceCollection<RewardRecord>('rewards', serviceId, 250) : Promise.resolve([] as RewardRecord[]),
+    isStaff ? fetchServiceCollection<FollowUpRecord>('followUps', serviceId, 500).catch(() => [] as FollowUpRecord[]) : Promise.resolve([] as FollowUpRecord[]),
     user.role === 'admin' || user.role === 'assistant'
       ? fetchServiceCollection<ActivityLog>('activityLogs', serviceId, 200).catch(() => [] as ActivityLog[])
       : Promise.resolve([] as ActivityLog[]),

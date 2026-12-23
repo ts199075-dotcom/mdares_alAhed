@@ -21,6 +21,7 @@ import {
   Textarea,
   useToast,
 } from '../ui/Primitives';
+import { PhotoUploader } from '../ui/PhotoUploader';
 import { calculateAge, formatArabicDate, getHobbiesByService, hasPermission } from '../../lib/helpers';
 import { saveStudent, updateStudentStatus } from '../../lib/db';
 import type {
@@ -78,6 +79,7 @@ export function StudentsView({
   const emptyForm = {
     fullNameAr: '',
     fullNameEn: '',
+    photoUrl: '',
     birthDate: '',
     phone: '',
     address: '',
@@ -148,6 +150,7 @@ export function StudentsView({
     setForm({
       fullNameAr: student.fullNameAr,
       fullNameEn: student.fullNameEn || '',
+      photoUrl: student.photoUrl || '',
       birthDate: student.birthDate || '',
       phone: student.phone || '',
       address: student.address || '',
@@ -370,6 +373,12 @@ export function StudentsView({
         title={editing ? `تعديل بيانات ${editing.fullNameAr}` : `إضافة ${getStudentTerm(serviceId)}`}
       >
         <form onSubmit={handleSave} className="space-y-5">
+          <PhotoUploader
+            name={form.fullNameAr || getStudentTerm(serviceId)}
+            value={form.photoUrl}
+            onChange={(nextUrl) => setForm({ ...form, photoUrl: nextUrl })}
+            label={`صورة ${getStudentTerm(serviceId)}`}
+          />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="الاسم الكامل بالعربية" required>
               <Input

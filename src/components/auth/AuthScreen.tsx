@@ -23,7 +23,9 @@ import {
 import { auth, db, getAssignedAdminName, getAssignedAdminService, googleProvider } from '../../lib/firebase';
 import { nowIso, submitRegistrationRequest } from '../../lib/db';
 import { calculateAge, getHobbiesByService } from '../../lib/helpers';
-import { ChurchLogo } from '../ui/ChurchLogo';
+import { ChurchHero3D } from '../ui/ChurchHero3D';
+import { PhotoUploader } from '../ui/PhotoUploader';
+import { PWAInstallButton } from '../ui/PWAInstallButton';
 import { Button, Field, Input, Select, useToast } from '../ui/Primitives';
 import type { ServiceId } from '../../types';
 
@@ -66,6 +68,7 @@ export function AuthScreen({
   // Gender & Hobbies
   const [selectedHobbies, setSelectedHobbies] = useState<string[]>([]);
   const [extraHobbies, setExtraHobbies] = useState('');
+  const [photoUrl, setPhotoUrl] = useState('');
 
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -109,33 +112,29 @@ export function AuthScreen({
     setLoading(true);
     const cleanEmail = email.trim().toLowerCase();
     try {
-      const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+      await signInWithEmailAndPassword(auth, cleanEmail, password);
       const assigned = getAssignedAdminService(cleanEmail);
       if (assigned) {
         onChangeService(assigned);
       }
-      if (!cred.user.emailVerified && assigned) {
-        showToast('برجاء تأكيد البريد الإلكتروني لتفعيل كل صلاحيات Firestore الأمنية', 'info');
-      }
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code || '';
-      if (code === 'auth/operation-not-allowed') {
-        setErrorMsg(
-          'مزود Email/Password غير مفعّل بعد في Firebase Console. فعّله من Authentication ← Sign-in method، أو ادخل الآن بحساب Google.'
-        );
+      if (code === 'auth/operation-not-allowed' || code === 'auth/configuration-not-found') {
+        setErrorMsg('تسجيل الدخول بالبريد غير متاح حالياً، برجاء التواصل مع أمين الخدمة.');
+      } else if (code === 'auth/invalid-email') {
+        setErrorMsg('تأكد من كتابة البريد الإلكتروني بشكل صحيح بدون مسافات.');
+      } else if (code === 'auth/user-disabled') {
+        setErrorMsg('هذا الحساب موقوف حالياً، برجاء التواصل مع أمين الخدمة.');
+      } else if (code === 'auth/wrong-password') {
+        setErrorMsg('كلمة المرور غير صحيحة.');
       } else if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') {
-        const assigned = getAssignedAdminService(cleanEmail);
-        if (assigned) {
-          setErrorMsg(
-            `بيانات الدخول غير صحيحة أو الحساب ${cleanEmail} لم يُنشأ بعد في Firebase Authentication ← Users.`
-          );
-        } else {
-          setErrorMsg('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
-        }
+        setErrorMsg('البريد الإلكتروني أو كلمة المرور غير صحيحة، تأكد منهما وأعد المحاولة.');
       } else if (code === 'auth/too-many-requests') {
-        setErrorMsg('محاولات كثيرة متتالية. انتظر قليلاً ثم أعد المحاولة.');
+        setErrorMsg('حاولت أكثر من مرة متتالية، انتظر قليلاً ثم أعد المحاولة.');
+      } else if (code === 'auth/network-request-failed') {
+        setErrorMsg('لا يوجد اتصال بالإنترنت حالياً، تأكد من الاتصال وأعد المحاولة.');
       } else {
-        setErrorMsg('تعذر تسجيل الدخول. تأكد من صحة البيانات.');
+        setErrorMsg('تعذر تسجيل الدخول، تأكد من صحة البيانات وأعد المحاولة.');
       }
     } finally {
       setLoading(false);
@@ -156,6 +155,11 @@ export function AuthScreen({
 
     const cleanEmail = email.trim().toLowerCase();
     const assignedAdminSvc = getAssignedAdminService(cleanEmail);
+    if (assignedAdminSvc) {
+      setErrorMsg('حساب أمين الخدمة جاهز بالفعل، انتقل لتبويب تسجيل الدخول مباشرة.');
+      setTab('login');
+      return;
+    }
     setLoading(true);
     try {
       const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
@@ -177,7 +181,7 @@ export function AuthScreen({
           email: cleanEmail,
           displayName: nameToUse,
           phone: phone.trim(),
-          photoUrl: '',
+          photoUrl: photoUrl || '',
           serviceId,
           role: registerRole,
           status: 'pending',
@@ -197,6 +201,7 @@ export function AuthScreen({
           submitterUid: cred.user.uid,
           fullNameAr: nameToUse,
           email: cleanEmail,
+          photoUrl: photoUrl || '',
           birthDate: birthDate || '2010-01-01',
           gender: serviceId === 'boys' ? 'male' : 'female',
           address: address.trim(),
@@ -226,15 +231,13 @@ export function AuthScreen({
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code || '';
       if (code === 'auth/operation-not-allowed') {
-        setErrorMsg(
-          'مزود Email/Password غير مفعّل بعد في Firebase Console. فعّله من Authentication ← Sign-in method.'
-        );
+        setErrorMsg('إنشاء الحساب بالبريد غير متاح حالياً، برجاء التواصل مع أمين الخدمة.');
       } else if (code === 'auth/email-already-in-use') {
         setErrorMsg('هذا البريد الإلكتروني مسجّل بالفعل. انتقل لتبويب تسجيل الدخول.');
       } else if (code === 'auth/weak-password') {
         setErrorMsg('كلمة المرور ضعيفة، يجب أن تكون 6 أحرف على الأقل.');
       } else {
-        setErrorMsg('تعذر إنشاء الحساب. تأكد من صحة البيانات.');
+        setErrorMsg('تعذر إنشاء الحساب. تأكد من صحة البيانات وأعد المحاولة.');
       }
     } finally {
       setLoading(false);
@@ -263,11 +266,11 @@ export function AuthScreen({
       className="min-h-screen bg-[var(--canvas)] text-[var(--text-primary)] grid grid-cols-1 lg:grid-cols-12"
     >
       {/* Visual Brand Panel (Right in RTL) */}
-      <aside className="relative hidden lg:flex lg:col-span-5 flex-col justify-between p-12 overflow-hidden bg-[#070b1a]">
+      <aside className="relative hidden lg:flex lg:col-span-5 flex-col justify-between p-10 overflow-hidden bg-[#070b1a]">
         <img
           src="/src/assets/images/church_entry_backdrop_1798063762365.jpg"
-          alt="كنيسة مضيئة وقت الغسق"
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-55"
+          alt="كنيسة الملاك ميخائيل والأمير تادرس الشطبي"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-50"
         />
         <div
           className="absolute inset-0"
@@ -277,44 +280,38 @@ export function AuthScreen({
           }}
         />
 
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-slate-900/70 border border-slate-200/15 text-blue-100 flex items-center justify-center backdrop-blur-sm">
-            <ChurchLogo className="w-8 h-8" />
-          </div>
-          <div>
-            <h1 className="font-display font-bold text-xl text-white">إدارة خدمة الكنيسة</h1>
-            <p className="text-xs text-slate-300">خدمة الأولاد والبنات · إعدادي وثانوي</p>
-          </div>
+        <div className="relative z-10">
+          <ChurchHero3D />
         </div>
 
-        <div className="relative z-10 space-y-5 max-w-md">
-          <h2 className="text-3xl font-extrabold text-white leading-snug">
+        <div className="relative z-10 space-y-4 max-w-md mx-auto w-full text-center">
+          <h2 className="text-xl font-bold text-white leading-snug">
             معاً في الخدمة.. نكبر في الإيمان
           </h2>
-          <p className="text-sm text-slate-300 leading-relaxed">
-            بوابة واحدة لتسجيل ودخول أمناء الخدمة، الخدام، والمخدومين — مع عزل تام بين خدمة الأولاد وخدمة البنات.
+          <p className="text-xs text-slate-300 leading-relaxed">
+            دخول مخصص لخدام ومخدومي ولاد وبنات الأمير، مع فصل كامل بين خدمة الأولاد وخدمة البنات.
           </p>
 
-          <div className="grid grid-cols-1 gap-3 pt-2">
-            <div className="rounded-2xl bg-[#0e1938]/80 border border-blue-400/25 p-4 backdrop-blur-sm flex items-center justify-between">
-              <div className="flex items-center gap-2 text-blue-300 text-xs font-semibold">
+          <div className="grid grid-cols-2 gap-3 pt-1">
+            <div className="rounded-2xl bg-[#0e1938]/85 border border-blue-400/25 p-3.5 backdrop-blur-sm space-y-1">
+              <div className="flex items-center justify-center gap-1.5 text-blue-300 text-xs font-bold">
                 <Users className="w-4 h-4" />
-                <span>خدمة الأولاد</span>
+                <span>ولاد الأمير</span>
               </div>
-              <p className="text-xs text-slate-300 font-mono" dir="ltr">romany@mail.com</p>
+              <p className="text-[11px] text-slate-300">إعدادي وثانوي</p>
             </div>
-            <div className="rounded-2xl bg-[#1f1033]/80 border border-fuchsia-400/25 p-4 backdrop-blur-sm flex items-center justify-between">
-              <div className="flex items-center gap-2 text-fuchsia-300 text-xs font-semibold">
+            <div className="rounded-2xl bg-[#1f1033]/85 border border-fuchsia-400/25 p-3.5 backdrop-blur-sm space-y-1">
+              <div className="flex items-center justify-center gap-1.5 text-fuchsia-300 text-xs font-bold">
                 <Users className="w-4 h-4" />
-                <span>خدمة البنات</span>
+                <span>بنات الأمير</span>
               </div>
-              <p className="text-xs text-slate-300 font-mono" dir="ltr">catrin@gmail.com</p>
+              <p className="text-[11px] text-slate-300">إعدادي وثانوي</p>
             </div>
           </div>
         </div>
 
-        <div className="relative z-10 space-y-1 text-xs text-slate-300">
-          <p className="text-sm font-medium text-white">«ليكن كل شيء بلياقة وبترتيب»</p>
+        <div className="relative z-10 space-y-1 text-xs text-slate-300 text-center">
+          <p className="text-sm font-medium text-amber-100">«ليكن كل شيء بلياقة وبترتيب»</p>
           <p>1 كورنثوس 14:40</p>
         </div>
       </aside>
@@ -322,12 +319,9 @@ export function AuthScreen({
       {/* Interactive Login / Register Panel (Left in RTL) */}
       <main className="lg:col-span-7 flex items-center justify-center p-5 sm:p-8 overflow-y-auto">
         <div className="w-full max-w-xl space-y-5">
-          {/* Mobile Brand Header */}
-          <div className="lg:hidden text-center space-y-2">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--border-strong)] flex items-center justify-center">
-              <ChurchLogo className="w-9 h-9" />
-            </div>
-            <h1 className="text-2xl font-bold">إدارة خدمة الكنيسة</h1>
+          {/* Mobile 3D Church Brand Header */}
+          <div className="lg:hidden">
+            <ChurchHero3D compact />
           </div>
 
           <div className="surface-card rounded-3xl p-6 sm:p-8 space-y-6 shadow-2xl">
@@ -451,7 +445,7 @@ export function AuthScreen({
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder={serviceId === 'boys' ? 'romany@mail.com' : 'catrin@gmail.com'}
+                    placeholder={serviceId === 'boys' ? 'romany@gmail.com' : 'catrin@gmail.com'}
                     dir="ltr"
                     className="text-right"
                   />
@@ -487,7 +481,7 @@ export function AuthScreen({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setEmail(serviceId === 'boys' ? 'romany@mail.com' : 'catrin@gmail.com')}
+                    onClick={() => setEmail(serviceId === 'boys' ? 'romany@gmail.com' : 'catrin@gmail.com')}
                     className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                   >
                     تعبئة بريد الأمين
@@ -553,6 +547,14 @@ export function AuthScreen({
                     <span>{serviceId === 'boys' ? 'خادم جديد' : 'خادمة جديدة'}</span>
                   </button>
                 </div>
+
+                <PhotoUploader
+                  name={displayName || (registerRole === 'servant' ? 'خادم' : 'مخدوم')}
+                  value={photoUrl}
+                  onChange={setPhotoUrl}
+                  label="صورة البروفايل (اختياري)"
+                  size="lg"
+                />
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Field label="الاسم الكامل بالعربية" required>
@@ -711,6 +713,8 @@ export function AuthScreen({
               </form>
             )}
           </div>
+
+          <PWAInstallButton variant="full" />
 
           <div className="text-center text-xs text-[var(--text-muted)] flex items-center justify-center gap-1.5">
             <ShieldCheck className="w-4 h-4 shrink-0" />

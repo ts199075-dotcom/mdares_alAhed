@@ -366,7 +366,7 @@ export function BirthdaysView({
     <div className="space-y-6">
       <SectionHeader
         title="أعياد الميلاد"
-        subtitle="التوقيت المعتمد للتنبيهات التلقائية: 12:00 منتصف الليل بتوقيت القاهرة (Africa/Cairo) عبر Cloud Functions"
+        subtitle="تنبيهات تلقائية بأعياد ميلاد المخدومين بتوقيت القاهرة"
         action={
           <Button variant="secondary" onClick={handleNotifyToday}>
             <BellRing className="w-4 h-4" />
@@ -405,7 +405,7 @@ export function BirthdaysView({
       <div className="surface-elevated rounded-2xl p-4 flex items-center gap-3 text-xs text-[var(--text-secondary)]">
         <CheckCircle2 className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
         <span>
-          كود المهمة المجدولة (Scheduled Cloud Function) جاهز في ملف <code className="font-mono text-[var(--text-primary)]">functions/src/index.ts</code> للنشر على خطة Firebase Blaze.
+          يتم إرسال تهنئة وتنبيه تلقائي هنا بمجرد حلول يوم عيد الميلاد.
         </span>
       </div>
     </div>

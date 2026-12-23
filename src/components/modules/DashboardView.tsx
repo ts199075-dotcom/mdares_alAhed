@@ -15,6 +15,7 @@ import {
   CalendarCheck,
   CalendarX2,
   ClipboardList,
+  FolderOpen,
   Heart,
   Sparkles,
   UserCheck,
@@ -148,13 +149,17 @@ export function DashboardView({
             مرحباً بك يا {user.displayName}
           </h1>
           <p className="text-sm text-[var(--text-secondary)]">
-            في لوحة تحكم {serviceId === 'boys' ? 'خدمة الأولاد' : 'خدمة البنات'} · كل الإحصائيات مباشرة من قاعدة البيانات
+            كنيسة الملاك ميخائيل والأمير تادرس الشطبي · {serviceId === 'boys' ? 'ولاد الأمير' : 'بنات الأمير'} (إعدادي وثانوي)
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Button variant="primary" onClick={() => onNavigate('attendance')}>
+          <Button variant="primary" onClick={() => onNavigate('our_service')}>
+            <FolderOpen className="w-4 h-4" />
+            <span>خدمتنا</span>
+          </Button>
+          <Button variant="secondary" onClick={() => onNavigate('attendance')}>
             <CalendarCheck className="w-4 h-4" />
-            <span>تسجيل حضور الجمعة</span>
+            <span>تسجيل الحضور</span>
           </Button>
           <Button variant="secondary" onClick={() => onNavigate('students')}>
             <Users className="w-4 h-4" />

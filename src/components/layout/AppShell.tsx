@@ -10,6 +10,7 @@ import {
   CalendarX2,
   ClipboardList,
   Download,
+  FolderOpen,
   HeartHandshake,
   LayoutDashboard,
   LogOut,
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react';
 import { Avatar } from '../ui/Primitives';
 import { ChurchLogo } from '../ui/ChurchLogo';
+import { PWAInstallButton } from '../ui/PWAInstallButton';
 import type { NavSectionId, ServiceId, UserProfile } from '../../types';
 import { getRoleLabel, getServiceLabel } from '../../types';
 import { formatTodayArabic, hasPermission } from '../../lib/helpers';
@@ -88,6 +90,7 @@ export function AppShell({
           group: 'الخدمة',
           items: [
             { id: 'dashboard', label: 'الرئيسية', icon: <LayoutDashboard className="w-4 h-4" /> },
+            { id: 'our_service', label: 'خدمتنا', icon: <FolderOpen className="w-4 h-4" /> },
             { id: 'classes', label: 'فصولي', icon: <School className="w-4 h-4" /> },
             ...(hasPermission(user, 'view_students')
               ? [{ id: 'students' as NavSectionId, label: stuLabel, icon: <Users className="w-4 h-4" /> }]
@@ -115,6 +118,7 @@ export function AppShell({
         group: 'نظرة عامة',
         items: [
           { id: 'dashboard', label: 'الرئيسية', icon: <LayoutDashboard className="w-4 h-4" /> },
+          { id: 'our_service', label: 'خدمتنا', icon: <FolderOpen className="w-4 h-4" /> },
           ...(hasPermission(user, 'view_students')
             ? [{ id: 'students' as NavSectionId, label: stuLabel, icon: <Users className="w-4 h-4" /> }]
             : []),
@@ -319,17 +323,23 @@ export function AppShell({
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2.5 min-w-0">
-              <ChurchLogo className="w-6 h-6 text-[var(--accent-text)] shrink-0" />
-              <span className="font-display font-bold text-base whitespace-nowrap truncate">
-                {getServiceLabel(serviceId)}
-              </span>
+              <ChurchLogo className="w-6 h-6 text-amber-300 shrink-0" />
+              <div className="min-w-0 leading-tight">
+                <span className="font-display font-bold text-sm sm:text-base whitespace-nowrap truncate block">
+                  {getServiceLabel(serviceId)} · {serviceId === 'boys' ? 'ولاد الأمير' : 'بنات الأمير'}
+                </span>
+                <span className="hidden sm:block text-[11px] text-[var(--text-muted)] truncate">
+                  كنيسة الملاك ميخائيل والأمير تادرس الشطبي
+                </span>
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-4 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             <span className="hidden md:inline text-xs text-[var(--text-secondary)] whitespace-nowrap">
               {formatTodayArabic()}
             </span>
+            <PWAInstallButton variant="compact" />
             <button
               onClick={() => handleSelect('notifications')}
               className="relative w-10 h-10 rounded-xl bg-[var(--surface-elevated)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"

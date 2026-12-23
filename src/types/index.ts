@@ -192,6 +192,7 @@ export interface Assistant {
   userId?: string;
   fullNameAr: string;
   email: string;
+  photoUrl?: string;
   phone?: string;
   permissions: PermissionKey[];
   status: 'active' | 'suspended';
@@ -234,6 +235,9 @@ export interface AttendanceSession {
   serviceId: ServiceId;
   date: string;
   title: string;
+  lessonTitle?: string;
+  lessonSummary?: string;
+  photos?: string[];
   academicYear?: string;
   notes?: string;
   createdBy: string;
@@ -376,6 +380,7 @@ export interface FollowUpRecord {
   summary: string;
   isConfidential: boolean;
   followUpDate: string;
+  followUpTime?: string;
   createdBy: string;
   authorName: string;
   createdAt: string;
@@ -424,6 +429,7 @@ export interface ServiceSettings {
 
 export type NavSectionId =
   | 'dashboard'
+  | 'our_service'
   | 'students'
   | 'registrations'
   | 'servants'

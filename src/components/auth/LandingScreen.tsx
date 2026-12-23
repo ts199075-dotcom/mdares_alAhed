@@ -104,7 +104,7 @@ export function LandingScreen({ onSelectService, onOpenRegistration }: LandingSc
           <p className="text-xs text-slate-400">1 كورنثوس 14:40</p>
           <div className="pt-4 inline-flex items-center gap-2 text-xs text-slate-400">
             <ShieldCheck className="w-4 h-4 text-slate-300" />
-            <span>منصة موحدة بصلاحيات معزولة تماماً لكل خدمة عبر Firebase</span>
+            <span>كنيسة الملاك ميخائيل والأمير تادرس الشطبي — ولاد وبنات الأمير</span>
           </div>
         </div>
       </main>

@@ -19,8 +19,8 @@ service cloud.firestore {
     }
 
     function isAssignedAdminEmail(svc) {
-      return isVerified() && (
-        (svc == 'boys' && request.auth.token.email == 'romany@mail.com') ||
+      return isSignedIn() && (
+        (svc == 'boys' && request.auth.token.email == 'romany@gmail.com') ||
         (svc == 'girls' && request.auth.token.email == 'catrin@gmail.com')
       );
     }
@@ -98,9 +98,12 @@ service cloud.firestore {
         // Self-registration is strictly restricted to pending status (student or servant only)
         (request.auth.uid == userId && (incoming().role == 'student' || incoming().role == 'servant') && incoming().status == 'pending')
       );
-      allow update: if isVerified() && isValidId(userId) && isValidServiceId(incoming().serviceId) && (
+      allow update: if isSignedIn() && isValidId(userId) && isValidServiceId(incoming().serviceId) && (
         isOwnerEmail() ||
-        (isServiceAdmin(existing().serviceId) && incoming().serviceId == existing().serviceId)
+        (isServiceAdmin(existing().serviceId) && incoming().serviceId == existing().serviceId) ||
+        (request.auth.uid == userId &&
+          incoming().serviceId == existing().serviceId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['photoUrl', 'updatedAt']))
       );
       allow delete: if isOwnerEmail();
     }
@@ -141,7 +144,7 @@ service cloud.firestore {
         incoming().submitterUid == request.auth.uid &&
         incoming().status == 'pending' &&
         incoming().fullNameAr is string && incoming().fullNameAr.size() > 0 && incoming().fullNameAr.size() <= 140;
-      allow update: if isVerified() && isValidId(requestId) &&
+      allow update: if isSignedIn() && isValidId(requestId) &&
         incoming().serviceId == existing().serviceId &&
         hasAssistantPerm(existing().serviceId, 'approve_registrations');
       allow delete: if isServiceAdmin(existing().serviceId);
@@ -157,35 +160,40 @@ service cloud.firestore {
         isServiceStaff(existing().serviceId) ||
         (existing().userId == request.auth.uid && isSameService(existing().serviceId))
       );
-      allow create: if isVerified() && isValidId(studentId) &&
+      allow create: if isSignedIn() && isValidId(studentId) &&
         hasValidBaseServiceWrite(incoming()) &&
         incoming().fullNameAr is string && incoming().fullNameAr.size() > 0 && incoming().fullNameAr.size() <= 140 &&
         hasAssistantPerm(incoming().serviceId, 'add_students');
-      allow update: if isVerified() && isValidId(studentId) &&
+      allow update: if isSignedIn() && isValidId(studentId) &&
         incoming().serviceId == existing().serviceId &&
-        (hasAssistantPerm(incoming().serviceId, 'edit_students') || hasAssistantPerm(incoming().serviceId, 'archive_students'));
+        (hasAssistantPerm(incoming().serviceId, 'edit_students') ||
+         hasAssistantPerm(incoming().serviceId, 'archive_students') ||
+         (existing().userId == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['photoUrl', 'updatedAt'])));
       allow delete: if isServiceAdmin(existing().serviceId);
     }
 
     // Servants directory
     match /servants/{servantId} {
       allow get, list: if isSignedIn() && isServiceStaff(existing().serviceId);
-      allow create: if isVerified() && isValidId(servantId) &&
+      allow create: if isSignedIn() && isValidId(servantId) &&
         hasValidBaseServiceWrite(incoming()) &&
         hasAssistantPerm(incoming().serviceId, 'manage_servants');
-      allow update: if isVerified() && isValidId(servantId) &&
+      allow update: if isSignedIn() && isValidId(servantId) &&
         incoming().serviceId == existing().serviceId &&
-        hasAssistantPerm(incoming().serviceId, 'manage_servants');
+        (hasAssistantPerm(incoming().serviceId, 'manage_servants') ||
+         (existing().userId == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['photoUrl', 'updatedAt'])));
       allow delete: if isServiceAdmin(existing().serviceId);
     }
 
     // Assistant secretaries — Admin only
     match /assistants/{assistantId} {
       allow get, list: if isSignedIn() && isServiceAdmin(existing().serviceId);
-      allow create: if isVerified() && isValidId(assistantId) &&
+      allow create: if isSignedIn() && isValidId(assistantId) &&
         hasValidBaseServiceWrite(incoming()) &&
         isServiceAdmin(incoming().serviceId);
-      allow update: if isVerified() && isValidId(assistantId) &&
+      allow update: if isSignedIn() && isValidId(assistantId) &&
         incoming().serviceId == existing().serviceId &&
         isServiceAdmin(existing().serviceId);
       allow delete: if isServiceAdmin(existing().serviceId);
@@ -194,10 +202,10 @@ service cloud.firestore {
     // Classes & Academic Years
     match /classes/{classId} {
       allow get, list: if isSignedIn() && isSameService(existing().serviceId);
-      allow create: if isVerified() && isValidId(classId) &&
+      allow create: if isSignedIn() && isValidId(classId) &&
         hasValidBaseServiceWrite(incoming()) &&
         hasAssistantPerm(incoming().serviceId, 'manage_classes');
-      allow update: if isVerified() && isValidId(classId) &&
+      allow update: if isSignedIn() && isValidId(classId) &&
         incoming().serviceId == existing().serviceId &&
         hasAssistantPerm(incoming().serviceId, 'manage_classes');
       allow delete: if isServiceAdmin(existing().serviceId);
@@ -205,10 +213,10 @@ service cloud.firestore {
 
     match /academicYears/{yearId} {
       allow get, list: if isSignedIn() && isSameService(existing().serviceId);
-      allow create: if isVerified() && isValidId(yearId) &&
+      allow create: if isSignedIn() && isValidId(yearId) &&
         hasValidBaseServiceWrite(incoming()) &&
         hasAssistantPerm(incoming().serviceId, 'manage_classes');
-      allow update: if isVerified() && isValidId(yearId) &&
+      allow update: if isSignedIn() && isValidId(yearId) &&
         incoming().serviceId == existing().serviceId &&
         hasAssistantPerm(incoming().serviceId, 'manage_classes');
       allow delete: if isServiceAdmin(existing().serviceId);
@@ -217,7 +225,7 @@ service cloud.firestore {
     // Attendance sessions & records
     match /attendanceSessions/{sessionId} {
       allow get, list: if isSignedIn() && isSameService(existing().serviceId);
-      allow create, update: if isVerified() && isValidId(sessionId) &&
+      allow create, update: if isSignedIn() && isValidId(sessionId) &&
         hasValidBaseServiceWrite(incoming()) &&
         (hasAssistantPerm(incoming().serviceId, 'manage_attendance') ||
          (isSameService(incoming().serviceId) && userDoc().role == 'servant'));
@@ -226,7 +234,7 @@ service cloud.firestore {
 
     match /attendanceRecords/{recordId} {
       allow get, list: if isSignedIn() && isServiceStaff(existing().serviceId);
-      allow create, update: if isVerified() && isValidId(recordId) &&
+      allow create, update: if isSignedIn() && isValidId(recordId) &&
         hasValidBaseServiceWrite(incoming()) &&
         (hasAssistantPerm(incoming().serviceId, 'manage_attendance') ||
          hasAssistantPerm(incoming().serviceId, 'edit_attendance') ||
@@ -237,11 +245,11 @@ service cloud.firestore {
     // Weekly Preparations & Comments
     match /preparations/{prepId} {
       allow get, list: if isSignedIn() && isServiceStaff(existing().serviceId);
-      allow create: if isVerified() && isValidId(prepId) &&
+      allow create: if isSignedIn() && isValidId(prepId) &&
         hasValidBaseServiceWrite(incoming()) &&
         isServiceStaff(incoming().serviceId) &&
         incoming().servantUid == request.auth.uid;
-      allow update: if isVerified() && isValidId(prepId) &&
+      allow update: if isSignedIn() && isValidId(prepId) &&
         incoming().serviceId == existing().serviceId &&
         (hasAssistantPerm(existing().serviceId, 'review_preparations') ||
          (existing().servantUid == request.auth.uid && isSameService(existing().serviceId)));
@@ -249,7 +257,7 @@ service cloud.firestore {
 
       match /comments/{commentId} {
         allow get, list: if isSignedIn() && isServiceStaff(get(/databases/$(database)/documents/preparations/$(prepId)).data.serviceId);
-        allow create: if isVerified() && isServiceStaff(get(/databases/$(database)/documents/preparations/$(prepId)).data.serviceId);
+        allow create: if isSignedIn() && isServiceStaff(get(/databases/$(database)/documents/preparations/$(prepId)).data.serviceId);
         allow update, delete: if false;
       }
     }
@@ -257,11 +265,11 @@ service cloud.firestore {
     // Absence Requests
     match /absenceRequests/{requestId} {
       allow get, list: if isSignedIn() && isServiceStaff(existing().serviceId);
-      allow create: if isVerified() && isValidId(requestId) &&
+      allow create: if isSignedIn() && isValidId(requestId) &&
         hasValidBaseServiceWrite(incoming()) &&
         isServiceStaff(incoming().serviceId) &&
         incoming().servantUid == request.auth.uid;
-      allow update: if isVerified() && isValidId(requestId) &&
+      allow update: if isSignedIn() && isValidId(requestId) &&
         incoming().serviceId == existing().serviceId &&
         hasAssistantPerm(existing().serviceId, 'manage_absences');
       allow delete: if isServiceAdmin(existing().serviceId);
@@ -270,10 +278,10 @@ service cloud.firestore {
     // Announcements
     match /announcements/{announcementId} {
       allow get, list: if isSignedIn() && isSameService(existing().serviceId);
-      allow create: if isVerified() && isValidId(announcementId) &&
+      allow create: if isSignedIn() && isValidId(announcementId) &&
         hasValidBaseServiceWrite(incoming()) &&
         hasAssistantPerm(incoming().serviceId, 'manage_announcements');
-      allow update: if isVerified() && isValidId(announcementId) &&
+      allow update: if isSignedIn() && isValidId(announcementId) &&
         incoming().serviceId == existing().serviceId &&
         hasAssistantPerm(existing().serviceId, 'manage_announcements');
       allow delete: if isServiceAdmin(existing().serviceId);
@@ -285,10 +293,10 @@ service cloud.firestore {
         existing().recipientUid == request.auth.uid ||
         isServiceAdmin(existing().serviceId)
       );
-      allow create: if isVerified() && isValidId(notificationId) &&
+      allow create: if isSignedIn() && isValidId(notificationId) &&
         hasValidBaseServiceWrite(incoming()) &&
         isServiceStaff(incoming().serviceId);
-      allow update: if isVerified() && isValidId(notificationId) &&
+      allow update: if isSignedIn() && isValidId(notificationId) &&
         existing().recipientUid == request.auth.uid &&
         incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
       allow delete: if isServiceAdmin(existing().serviceId);
@@ -297,7 +305,7 @@ service cloud.firestore {
     // Birthday Notification Log (idempotent)
     match /birthdayNotifications/{notifId} {
       allow get, list: if isSignedIn() && isServiceStaff(existing().serviceId);
-      allow create: if isVerified() && isValidId(notifId) &&
+      allow create: if isSignedIn() && isValidId(notifId) &&
         hasValidBaseServiceWrite(incoming()) &&
         isServiceStaff(incoming().serviceId);
       allow update, delete: if false;
@@ -306,7 +314,7 @@ service cloud.firestore {
     // Rewards
     match /rewards/{rewardId} {
       allow get, list: if isSignedIn() && isServiceStaff(existing().serviceId);
-      allow create: if isVerified() && isValidId(rewardId) &&
+      allow create: if isSignedIn() && isValidId(rewardId) &&
         hasValidBaseServiceWrite(incoming()) &&
         hasAssistantPerm(incoming().serviceId, 'manage_rewards');
       allow update, delete: if isServiceAdmin(existing().serviceId);
@@ -315,10 +323,10 @@ service cloud.firestore {
     // Pastoral Follow-ups — STRICTLY staff only (never students!)
     match /followUps/{followUpId} {
       allow get, list: if isSignedIn() && isServiceStaff(existing().serviceId);
-      allow create: if isVerified() && isValidId(followUpId) &&
+      allow create: if isSignedIn() && isValidId(followUpId) &&
         hasValidBaseServiceWrite(incoming()) &&
         isServiceStaff(incoming().serviceId);
-      allow update: if isVerified() && isValidId(followUpId) &&
+      allow update: if isSignedIn() && isValidId(followUpId) &&
         incoming().serviceId == existing().serviceId &&
         isServiceAdmin(existing().serviceId);
       allow delete: if isServiceAdmin(existing().serviceId);
@@ -330,7 +338,7 @@ service cloud.firestore {
         isServiceAdmin(existing().serviceId) ||
         hasAssistantPerm(existing().serviceId, 'view_reports')
       );
-      allow create: if isVerified() && isValidId(logId) &&
+      allow create: if isSignedIn() && isValidId(logId) &&
         hasValidBaseServiceWrite(incoming()) &&
         isServiceStaff(incoming().serviceId) &&
         incoming().actorUid == request.auth.uid;

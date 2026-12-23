@@ -11,7 +11,14 @@ import {
   Textarea,
   useToast,
 } from '../ui/Primitives';
-import { saveAcademicYear, saveClass } from '../../lib/db';
+import {
+  DEFAULT_SERVICE_CLASSES,
+  ensureDefaultClasses,
+  getDefaultClassId,
+  saveAcademicYear,
+  saveClass,
+} from '../../lib/db';
+import { hasPermission } from '../../lib/helpers';
 import type {
   AcademicYear,
   Servant,
@@ -55,6 +62,32 @@ export function ClassesView({
     isActive: true,
   });
   const [yearName, setYearName] = useState('2026-2027');
+  const [seedingClasses, setSeedingClasses] = useState(false);
+
+  const canManageClasses = hasPermission(user, 'manage_classes');
+  const hasMissingDefaultClasses = DEFAULT_SERVICE_CLASSES.some((def) => {
+    const id = getDefaultClassId(serviceId, def.key);
+    return !classes.some(
+      (c) => c.id === id || c.nameAr.trim() === def.nameAr || c.grade.trim() === def.grade
+    );
+  });
+
+  const handleSeedDefaultClasses = async () => {
+    setSeedingClasses(true);
+    try {
+      const added = await ensureDefaultClasses(serviceId, user, classes);
+      if (added > 0) {
+        showToast(`تمت إضافة ${added} من الفصول الأساسية بنجاح`);
+        await onRefresh();
+      } else {
+        showToast('جميع الفصول الستة الأساسية موجودة بالفعل', 'info');
+      }
+    } catch {
+      showToast('تعذر إضافة الفصول الأساسية', 'error');
+    } finally {
+      setSeedingClasses(false);
+    }
+  };
 
   const openAdd = () => {
     setEditing(null);
@@ -120,7 +153,13 @@ export function ClassesView({
         title="إدارة الفصول والأعوام الدراسية"
         subtitle={`${classes.length} فصل · ${academicYears.length} عام دراسي`}
         action={
-          <>
+          <div className="flex flex-wrap items-center gap-2">
+            {canManageClasses && hasMissingDefaultClasses && (
+              <Button variant="secondary" disabled={seedingClasses} onClick={handleSeedDefaultClasses}>
+                <School className="w-4 h-4" />
+                <span>{seedingClasses ? 'جاري الإضافة...' : 'إضافة الفصول الستة الأساسية'}</span>
+              </Button>
+            )}
             <Button variant="secondary" onClick={() => setYearModalOpen(true)}>
               <Calendar className="w-4 h-4" />
               <span>عام دراسي</span>
@@ -129,7 +168,7 @@ export function ClassesView({
               <Plus className="w-4 h-4" />
               <span>فصل جديد</span>
             </Button>
-          </>
+          </div>
         }
       />
 
@@ -137,8 +176,17 @@ export function ClassesView({
         <EmptyState
           icon={<School className="w-6 h-6" />}
           title="لا توجد فصول دراسية بعد"
-          description="أنشئ فصول المرحلة الإعدادية والثانوية لتوزيع المخدومين والخدام."
-          action={<Button onClick={openAdd}>إنشاء أول فصل</Button>}
+          description="أضف فصول المرحلة الإعدادية (أولى، تانية، تالتة) والثانوية (أولى، تانية، تالتة) بضغطة واحدة."
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {canManageClasses && (
+                <Button disabled={seedingClasses} onClick={handleSeedDefaultClasses}>
+                  {seedingClasses ? 'جاري الإضافة...' : 'إضافة الفصول الستة الأساسية'}
+                </Button>
+              )}
+              <Button variant="secondary" onClick={openAdd}>إنشاء فصل مخصص</Button>
+            </div>
+          }
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Check, ClipboardList, X } from 'lucide-react';
 import {
+  Avatar,
   Button,
   EmptyState,
   Field,
@@ -127,11 +128,14 @@ export function RegistrationsView({
             return (
               <div key={req.id} className="surface-card rounded-2xl p-5 flex flex-col gap-3">
                 <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="font-bold text-base">{req.fullNameAr}</h3>
-                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                      {isServant ? 'طلب انضمام خادم' : req.grade} · العمر: {calculateAge(req.birthDate) ?? '—'} سنة
-                    </p>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Avatar name={req.fullNameAr} src={req.photoUrl} size="md" />
+                    <div className="min-w-0">
+                      <h3 className="font-bold text-base truncate">{req.fullNameAr}</h3>
+                      <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                        {isServant ? 'طلب انضمام خادم' : req.grade} · العمر: {calculateAge(req.birthDate) ?? '—'} سنة
+                      </p>
+                    </div>
                   </div>
                   <StatusText status={req.status} />
                 </div>
@@ -173,6 +177,15 @@ export function RegistrationsView({
       >
         {selected && (
           <div className="space-y-4">
+            <div className="flex items-center gap-3 pb-3 border-b border-[var(--border-subtle)]">
+              <Avatar name={selected.fullNameAr} src={selected.photoUrl} size="lg" />
+              <div>
+                <p className="font-bold text-base">{selected.fullNameAr}</p>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {selected.applicantType === 'servant' ? 'خادم جديد' : `${selected.grade} · مخدوم جديد`}
+                </p>
+              </div>
+            </div>
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div><span className="text-xs text-[var(--text-muted)] block">نوع الطلب</span>{selected.applicantType === 'servant' ? 'خادم جديد' : 'مخدوم جديد'}</div>
               <div><span className="text-xs text-[var(--text-muted)] block">الهاتف</span><span dir="ltr">{selected.phone}</span></div>
@@ -188,6 +201,9 @@ export function RegistrationsView({
                 </>
               )}
               <div className="col-span-2"><span className="text-xs text-[var(--text-muted)] block">العنوان</span>{selected.address || '—'}</div>
+              {selected.applicantType !== 'servant' && selected.hobbies && (
+                <div className="col-span-2"><span className="text-xs text-[var(--text-muted)] block">الهوايات والمواهب</span>{selected.hobbies}</div>
+              )}
             </div>
             <Field label="تعيين الفصل عند القبول">
               <Select value={classId} onChange={(e) => setClassId(e.target.value)}>

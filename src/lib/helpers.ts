@@ -286,3 +286,107 @@ export function exportToExcel(filename: string, sheetName: string, rows: Record<
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.slice(0, 31));
   XLSX.writeFile(workbook, `${filename}.xlsx`);
 }
+
+export const ARABIC_MONTHS: { num: number; name: string }[] = [
+  { num: 1, name: 'يناير' },
+  { num: 2, name: 'فبراير' },
+  { num: 3, name: 'مارس' },
+  { num: 4, name: 'أبريل' },
+  { num: 5, name: 'مايو' },
+  { num: 6, name: 'يونيو' },
+  { num: 7, name: 'يوليو' },
+  { num: 8, name: 'أغسطس' },
+  { num: 9, name: 'سبتمبر' },
+  { num: 10, name: 'أكتوبر' },
+  { num: 11, name: 'نوفمبر' },
+  { num: 12, name: 'ديسمبر' },
+];
+
+export const WEEK_LABELS_AR: Record<number, string> = {
+  1: 'الأسبوع الأول',
+  2: 'الأسبوع الثاني',
+  3: 'الأسبوع الثالث',
+  4: 'الأسبوع الرابع',
+  5: 'الأسبوع الخامس',
+};
+
+export function getWeekOfMonth(dateStr: string): number {
+  const day = Number(dateStr.slice(8, 10));
+  if (!day || Number.isNaN(day)) return 1;
+  return Math.min(5, Math.floor((day - 1) / 7) + 1);
+}
+
+export function getCurrentTimeHHMM(): string {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2, '0');
+  const m = String(now.getMinutes()).padStart(2, '0');
+  return `${h}:${m}`;
+}
+
+export function formatTimeArabic(timeStr?: string, fallbackIso?: string): string {
+  let hh = 0;
+  let mm = 0;
+  let valid = false;
+  if (timeStr && /^\d{1,2}:\d{2}/.test(timeStr)) {
+    const [hPart, mPart] = timeStr.split(':');
+    hh = Number(hPart);
+    mm = Number(mPart);
+    valid = !Number.isNaN(hh) && !Number.isNaN(mm);
+  } else if (fallbackIso) {
+    const d = new Date(fallbackIso);
+    if (!Number.isNaN(d.getTime())) {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Africa/Cairo',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).formatToParts(d);
+      hh = Number(parts.find((p) => p.type === 'hour')?.value);
+      mm = Number(parts.find((p) => p.type === 'minute')?.value);
+      valid = !Number.isNaN(hh) && !Number.isNaN(mm);
+    }
+  }
+  if (!valid) return '—';
+  const period = hh >= 12 ? 'م' : 'ص';
+  const hour12 = hh % 12 === 0 ? 12 : hh % 12;
+  return `${String(hour12).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${period}`;
+}
+
+export function compressImageToDataUrl(file: File, maxWidth = 900, quality = 0.72): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('تعذر قراءة الصورة'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('صيغة الصورة غير مدعومة'));
+      img.onload = () => {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('تعذر ضغط الصورة'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export function isSafeImageUrl(url?: string): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  return (
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('data:image/jpeg;base64,') ||
+    trimmed.startsWith('data:image/png;base64,') ||
+    trimmed.startsWith('data:image/webp;base64,')
+  );
+}
+

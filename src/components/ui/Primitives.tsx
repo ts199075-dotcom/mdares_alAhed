@@ -1,6 +1,6 @@
-import React, { createContext, useCallback, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
-import { safeExternalUrl } from '../../lib/helpers';
+import { isSafeImageUrl } from '../../lib/helpers';
 
 /* ---------- Button ---------- */
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -91,7 +91,10 @@ export function Avatar({
   size?: 'sm' | 'md' | 'lg' | 'xl';
 }) {
   const [failed, setFailed] = useState(false);
-  const safeSrc = safeExternalUrl(src);
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+  const safeSrc = src && isSafeImageUrl(src) ? src.trim() : null;
   const sizes = {
     sm: 'w-8 h-8 text-xs',
     md: 'w-10 h-10 text-sm',

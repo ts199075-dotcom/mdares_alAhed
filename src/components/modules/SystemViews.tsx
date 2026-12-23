@@ -27,12 +27,14 @@ import {
   Select,
   useToast,
 } from '../ui/Primitives';
+import { PhotoUploader } from '../ui/PhotoUploader';
 import {
   deleteCustomField,
   markAllNotificationsRead,
   markNotificationRead,
   saveCustomField,
   saveServiceSettings,
+  updateMyProfilePhoto,
 } from '../../lib/db';
 import { exportToExcel, formatArabicDate } from '../../lib/helpers';
 import type {
@@ -597,22 +599,53 @@ export function ProfileView({
   user,
   serviceId,
   studentRecord,
+  servantRecord,
+  onPhotoUpdated,
+  onRefresh,
 }: {
   user: UserProfile;
   serviceId: ServiceId;
   studentRecord?: Student;
+  servantRecord?: Servant;
+  onPhotoUpdated?: (photoUrl: string) => void;
+  onRefresh?: () => Promise<void>;
 }) {
+  const { showToast } = useToast();
+  const [savingPhoto, setSavingPhoto] = useState(false);
+
+  const handlePhotoChange = async (nextUrl: string) => {
+    setSavingPhoto(true);
+    try {
+      await updateMyProfilePhoto(user, nextUrl, studentRecord?.id, servantRecord?.id);
+      onPhotoUpdated?.(nextUrl);
+      showToast(nextUrl ? 'تم حفظ صورة البروفايل بنجاح' : 'تمت إزالة صورة البروفايل');
+      if (onRefresh) await onRefresh();
+    } catch {
+      showToast('تعذر تحديث صورة البروفايل، حاول مجدداً', 'error');
+    } finally {
+      setSavingPhoto(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <SectionHeader title="ملفي الشخصي وكلمة المرور" subtitle="بيانات الحساب وتحديث كلمة المرور بأمان" />
+      <SectionHeader title="ملفي الشخصي وكلمة المرور" subtitle="بيانات الحساب وصورة البروفايل وتحديث كلمة المرور بأمان" />
       <div className="surface-card rounded-2xl p-6 max-w-2xl space-y-5">
         <div className="flex items-center gap-4">
           <Avatar name={user.displayName} src={user.photoUrl} size="xl" />
           <div>
-            <h3 className="text-xl font-bold">{studentRecord?.fullNameAr || user.displayName}</h3>
+            <h3 className="text-xl font-bold">{studentRecord?.fullNameAr || servantRecord?.fullNameAr || user.displayName}</h3>
             <p className="text-sm text-[var(--accent-text)]">{getRoleLabel(user.role, serviceId)} · {getServiceLabel(serviceId)}</p>
           </div>
         </div>
+        <PhotoUploader
+          name={user.displayName}
+          value={user.photoUrl || ''}
+          onChange={(nextUrl) => void handlePhotoChange(nextUrl)}
+          label="صورة البروفايل الشخصية"
+          hint={savingPhoto ? 'جاري حفظ الصورة...' : 'تظهر صورتك فوراً في القائمة الجانبية وكشوف الخدمة'}
+          disabled={savingPhoto}
+        />
         <div className="space-y-2 text-sm border-t border-[var(--border-subtle)] pt-4">
           <p className="flex items-center gap-2 text-[var(--text-secondary)]">
             <UserCircle className="w-4 h-4" />

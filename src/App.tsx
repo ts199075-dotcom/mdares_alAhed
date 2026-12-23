@@ -1,12 +1,19 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { onAuthStateChanged, sendEmailVerification, signOut, type User } from 'firebase/auth';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { ShieldAlert, UserPlus, LogOut, MailCheck, RefreshCw } from 'lucide-react';
+import { ShieldAlert, UserPlus, LogOut } from 'lucide-react';
 import { auth, db, getAssignedAdminName, getAssignedAdminService } from './lib/firebase';
-import { fetchServiceDashboardBundle, nowIso } from './lib/db';
+import {
+  DEFAULT_SERVICE_CLASSES,
+  ensureDefaultClasses,
+  fetchServiceDashboardBundle,
+  getDefaultClassId,
+  nowIso,
+} from './lib/db';
 import { isOwnerEmail } from './lib/helpers';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { Button, LoadingSkeleton, ToastProvider, useToast } from './components/ui/Primitives';
+import { Button, LoadingSkeleton, ToastProvider } from './components/ui/Primitives';
+import { OfflineIndicator, PWAInstallBanner } from './components/ui/PWAInstallButton';
 import { AuthScreen } from './components/auth/AuthScreen';
 import { StudentRegistrationScreen } from './components/auth/StudentRegistrationScreen';
 import { AppShell } from './components/layout/AppShell';
@@ -16,6 +23,7 @@ import { RegistrationsView } from './components/modules/RegistrationsView';
 import { AssistantsView, ServantsView } from './components/modules/ServantsAssistantsView';
 import { ClassesView } from './components/modules/ClassesView';
 import { AttendanceView } from './components/modules/AttendanceView';
+import { OurServiceView } from './components/modules/OurServiceView';
 import { BirthdaysView, ReportsView, RewardsView } from './components/modules/ReportsRewardsBirthdaysView';
 import {
   AbsencesView,
@@ -76,7 +84,6 @@ interface DashboardBundle {
 }
 
 function ChurchApp() {
-  const { showToast } = useToast();
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
@@ -89,6 +96,7 @@ function ChurchApp() {
 
   const [bundle, setBundle] = useState<DashboardBundle | null>(null);
   const [dataLoading, setDataLoading] = useState(false);
+  const seededServicesRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (u) => {
@@ -129,8 +137,8 @@ function ChurchApp() {
           };
           await setDoc(ref, ownerProfile);
           setUserProfile(ownerProfile);
-        } else if (assignedAdminSvc && u.emailVerified) {
-          // Verified assigned service admin (Romany -> boys, Catrin -> girls)
+        } else if (assignedAdminSvc) {
+          // Assigned service admin (Romany -> boys, Catrin -> girls) enters directly
           const adminProfile: UserProfile = {
             uid: u.uid,
             email: (u.email || '').toLowerCase(),
@@ -167,7 +175,29 @@ function ChurchApp() {
     if (!userProfile || userProfile.status !== 'active') return;
     setDataLoading(true);
     try {
-      const next = await fetchServiceDashboardBundle(effectiveServiceId, userProfile);
+      let next = await fetchServiceDashboardBundle(effectiveServiceId, userProfile);
+      // Automatically ensure the 6 standard middle & high classes exist for both Boys & Girls
+      if (
+        userProfile.role === 'admin' &&
+        !seededServicesRef.current.has(effectiveServiceId)
+      ) {
+        const missingAnyDefault = DEFAULT_SERVICE_CLASSES.some((def) => {
+          const defId = getDefaultClassId(effectiveServiceId, def.key);
+          return !next.classes.some(
+            (c) =>
+              c.id === defId ||
+              c.nameAr.trim() === def.nameAr ||
+              c.grade.trim() === def.grade
+          );
+        });
+        seededServicesRef.current.add(effectiveServiceId);
+        if (missingAnyDefault) {
+          const added = await ensureDefaultClasses(effectiveServiceId, userProfile, next.classes);
+          if (added > 0) {
+            next = await fetchServiceDashboardBundle(effectiveServiceId, userProfile);
+          }
+        }
+      }
       setBundle(next);
     } catch (err) {
       console.error('Dashboard load error:', err);
@@ -225,51 +255,6 @@ function ChurchApp() {
         }}
         externalError={authError}
       />
-    );
-  }
-
-  // Assigned service admin (Romany / Catrin) awaiting email verification
-  const assignedAdminPendingVerify = getAssignedAdminService(firebaseUser.email);
-  if (!userProfile && assignedAdminPendingVerify && !firebaseUser.emailVerified) {
-    return (
-      <div data-service={assignedAdminPendingVerify} dir="rtl" className="min-h-screen bg-[var(--canvas)] text-[var(--text-primary)] flex items-center justify-center p-6">
-        <div className="surface-card rounded-3xl max-w-md w-full p-8 text-center space-y-5">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-text)] flex items-center justify-center">
-            <MailCheck className="w-7 h-7" />
-          </div>
-          <h1 className="text-xl font-bold">تأكيد البريد الإلكتروني</h1>
-          <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-            لحماية صلاحيات أمين الخدمة، يجب تأكيد البريد الإلكتروني{' '}
-            <span className="font-mono text-[var(--text-primary)]" dir="ltr">{firebaseUser.email}</span>{' '}
-            مرة واحدة قبل فتح لوحة التحكم.
-          </p>
-          <div className="flex flex-col gap-2.5">
-            <Button
-              onClick={async () => {
-                await sendEmailVerification(firebaseUser);
-                showToast('تم إرسال رابط التفعيل إلى بريدك الإلكتروني', 'success');
-              }}
-            >
-              <MailCheck className="w-4 h-4" />
-              <span>إرسال رابط التفعيل</span>
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={async () => {
-                await firebaseUser.reload();
-                window.location.reload();
-              }}
-            >
-              <RefreshCw className="w-4 h-4" />
-              <span>تم التأكيد، تحديث الصفحة</span>
-            </Button>
-            <Button variant="ghost" onClick={handleLogout}>
-              <LogOut className="w-4 h-4" />
-              <span>تسجيل الخروج</span>
-            </Button>
-          </div>
-        </div>
-      </div>
     );
   }
 
@@ -357,6 +342,21 @@ function ChurchApp() {
               announcements={bundle.announcements}
               settings={bundle.settings}
               onNavigate={setActiveSection}
+            />
+          )}
+          {activeSection === 'our_service' && userProfile.role !== 'student' && (
+            <OurServiceView
+              user={userProfile}
+              serviceId={effectiveServiceId}
+              academicYears={bundle.academicYears}
+              students={bundle.students}
+              classes={bundle.classes}
+              sessions={bundle.attendanceSessions}
+              records={bundle.attendanceRecords}
+              preparations={bundle.preparations}
+              followUps={bundle.followUps}
+              onOpenAttendanceDate={() => setActiveSection('attendance')}
+              onRefresh={loadData}
             />
           )}
           {activeSection === 'students' && (
@@ -479,6 +479,7 @@ function ChurchApp() {
               user={userProfile}
               serviceId={effectiveServiceId}
               students={bundle.students}
+              classes={bundle.classes}
               followUps={bundle.followUps}
               onRefresh={loadData}
             />
@@ -513,6 +514,19 @@ function ChurchApp() {
               user={userProfile}
               serviceId={effectiveServiceId}
               studentRecord={userProfile.role === 'student' ? bundle.students[0] : undefined}
+              servantRecord={
+                userProfile.role === 'servant'
+                  ? bundle.servants.find(
+                      (s) =>
+                        s.userId === userProfile.uid ||
+                        (s.email && s.email.toLowerCase() === userProfile.email.toLowerCase())
+                    )
+                  : undefined
+              }
+              onPhotoUpdated={(nextPhoto) =>
+                setUserProfile((prev) => (prev ? { ...prev, photoUrl: nextPhoto } : prev))
+              }
+              onRefresh={loadData}
             />
           )}
         </>
@@ -525,7 +539,9 @@ export default function App() {
   return (
     <ErrorBoundary>
       <ToastProvider>
+        <OfflineIndicator />
         <ChurchApp />
+        <PWAInstallBanner />
       </ToastProvider>
     </ErrorBoundary>
   );
