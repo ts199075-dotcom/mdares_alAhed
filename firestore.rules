@@ -1,0 +1,340 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerEmail() {
+      return isVerified() && request.auth.token.email == 'ts199075@gmail.com';
+    }
+
+    function isAssignedAdminEmail(svc) {
+      return isVerified() && (
+        (svc == 'boys' && request.auth.token.email == 'romany@mail.com') ||
+        (svc == 'girls' && request.auth.token.email == 'catrin@gmail.com')
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidServiceId(s) {
+      return s == 'boys' || s == 'girls';
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasUserProfile() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isSameService(svc) {
+      return isOwnerEmail() || isAssignedAdminEmail(svc) || (
+        hasUserProfile() && userDoc().status == 'active' && userDoc().serviceId == svc
+      );
+    }
+
+    function isServiceAdmin(svc) {
+      return isOwnerEmail() || isAssignedAdminEmail(svc) || (
+        isSameService(svc) && userDoc().role == 'admin'
+      );
+    }
+
+    function isServiceStaff(svc) {
+      return isOwnerEmail() || isAssignedAdminEmail(svc) || (
+        isSameService(svc) &&
+        (userDoc().role == 'admin' || userDoc().role == 'assistant' || userDoc().role == 'servant')
+      );
+    }
+
+    function hasAssistantPerm(svc, perm) {
+      return isServiceAdmin(svc) || (
+        isSameService(svc) &&
+        userDoc().role == 'assistant' &&
+        userDoc().permissions is list &&
+        perm in userDoc().permissions
+      );
+    }
+
+    function hasValidBaseServiceWrite(data) {
+      return isValidServiceId(data.serviceId);
+    }
+
+    // Users collection — strictly protected against self-elevation & cross-service access
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (
+        request.auth.uid == userId ||
+        isOwnerEmail() ||
+        isServiceAdmin(existing().serviceId)
+      );
+      allow list: if isOwnerEmail() || (
+        hasUserProfile() && userDoc().role == 'admin' && existing().serviceId == userDoc().serviceId
+      ) || isAssignedAdminEmail(existing().serviceId);
+      allow create: if isSignedIn() && isValidId(userId) && isValidServiceId(incoming().serviceId) && (
+        (isOwnerEmail() && request.auth.uid == userId) ||
+        (isAssignedAdminEmail(incoming().serviceId) && request.auth.uid == userId && incoming().role == 'admin' && incoming().status == 'active') ||
+        (isServiceAdmin(incoming().serviceId)) ||
+        // Self-registration is strictly restricted to pending status (student or servant only)
+        (request.auth.uid == userId && (incoming().role == 'student' || incoming().role == 'servant') && incoming().status == 'pending')
+      );
+      allow update: if isVerified() && isValidId(userId) && isValidServiceId(incoming().serviceId) && (
+        isOwnerEmail() ||
+        (isServiceAdmin(existing().serviceId) && incoming().serviceId == existing().serviceId)
+      );
+      allow delete: if isOwnerEmail();
+    }
+
+    // Service environments & settings
+    match /serviceEnvironments/{serviceId} {
+      allow get: if isValidServiceId(serviceId) && isSameService(serviceId);
+      allow write: if isValidServiceId(serviceId) && isServiceAdmin(serviceId);
+    }
+
+    match /serviceSettings/{serviceId} {
+      allow get: if isValidServiceId(serviceId) && isSameService(serviceId);
+      allow create, update: if isValidServiceId(serviceId) &&
+        hasValidBaseServiceWrite(incoming()) &&
+        incoming().serviceId == serviceId &&
+        hasAssistantPerm(serviceId, 'manage_settings');
+      allow delete: if false;
+    }
+
+    // Shared custom registration fields (available to both Boys and Girls)
+    match /customRegistrationFields/{fieldId} {
+      allow list, get: if true;
+      allow create, update, delete: if isOwnerEmail() || isAssignedAdminEmail('boys') || isAssignedAdminEmail('girls') || (hasUserProfile() && userDoc().role == 'admin');
+    }
+
+    // Pending student registration requests
+    match /registrationRequests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (
+        existing().submitterUid == request.auth.uid ||
+        isServiceStaff(existing().serviceId)
+      );
+      allow list: if isSignedIn() && (
+        existing().submitterUid == request.auth.uid ||
+        isServiceStaff(existing().serviceId)
+      );
+      allow create: if isSignedIn() && isValidId(requestId) &&
+        isValidServiceId(incoming().serviceId) &&
+        incoming().submitterUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().fullNameAr is string && incoming().fullNameAr.size() > 0 && incoming().fullNameAr.size() <= 140;
+      allow update: if isVerified() && isValidId(requestId) &&
+        incoming().serviceId == existing().serviceId &&
+        hasAssistantPerm(existing().serviceId, 'approve_registrations');
+      allow delete: if isServiceAdmin(existing().serviceId);
+    }
+
+    // Students directory — strict service isolation & student self-only access
+    match /students/{studentId} {
+      allow get: if isSignedIn() && isValidId(studentId) && (
+        isServiceStaff(existing().serviceId) ||
+        (existing().userId == request.auth.uid && isSameService(existing().serviceId))
+      );
+      allow list: if isSignedIn() && (
+        isServiceStaff(existing().serviceId) ||
+        (existing().userId == request.auth.uid && isSameService(existing().serviceId))
+      );
+      allow create: if isVerified() && isValidId(studentId) &&
+        hasValidBaseServiceWrite(incoming()) &&
+        incoming().fullNameAr is string && incoming().fullNameAr.size() > 0 && incoming().fullNameAr.size() <= 140 &&
+        hasAssistantPerm(incoming().serviceId, 'add_students');
+      allow update: if isVerified() && isValidId(studentId) &&
+        incoming().serviceId == existing().serviceId &&
+        (hasAssistantPerm(incoming().serviceId, 'edit_students') || hasAssistantPerm(incoming().serviceId, 'archive_students'));
+      allow delete: if isServiceAdmin(existing().serviceId);
+    }
+
+    // Servants directory
+    match /servants/{servantId} {
+      allow get, list: if isSignedIn() && isServiceStaff(existing().serviceId);
+      allow create: if isVerified() && isValidId(servantId) &&
+        hasValidBaseServiceWrite(incoming()) &&
+        hasAssistantPerm(incoming().serviceId, 'manage_servants');
+      allow update: if isVerified() && isValidId(servantId) &&
+        incoming().serviceId == existing().serviceId &&
+        hasAssistantPerm(incoming().serviceId, 'manage_servants');
+      allow delete: if isServiceAdmin(existing().serviceId);
+    }
+
+    // Assistant secretaries — Admin only
+    match /assistants/{assistantId} {
+      allow get, list: if isSignedIn() && isServiceAdmin(existing().serviceId);
+      allow create: if isVerified() && isValidId(assistantId) &&
+        hasValidBaseServiceWrite(incoming()) &&
+        isServiceAdmin(incoming().serviceId);
+      allow update: if isVerified() && isValidId(assistantId) &&
+        incoming().serviceId == existing().serviceId &&
+        isServiceAdmin(existing().serviceId);
+      allow delete: if isServiceAdmin(existing().serviceId);
+    }
+
+    // Classes & Academic Years
+    match /classes/{classId} {
+      allow get, list: if isSignedIn() && isSameService(existing().serviceId);
+      allow create: if isVerified() && isValidId(classId) &&
+        hasValidBaseServiceWrite(incoming()) &&
+        hasAssistantPerm(incoming().serviceId, 'manage_classes');
+      allow update: if isVerified() && isValidId(classId) &&
+        incoming().serviceId == existing().serviceId &&
+        hasAssistantPerm(incoming().serviceId, 'manage_classes');
+      allow delete: if isServiceAdmin(existing().serviceId);
+    }
+
+    match /academicYears/{yearId} {
+      allow get, list: if isSignedIn() && isSameService(existing().serviceId);
+      allow create: if isVerified() && isValidId(yearId) &&
+        hasValidBaseServiceWrite(incoming()) &&
+        hasAssistantPerm(incoming().serviceId, 'manage_classes');
+      allow update: if isVerified() && isValidId(yearId) &&
+        incoming().serviceId == existing().serviceId &&
+        hasAssistantPerm(incoming().serviceId, 'manage_classes');
+      allow delete: if isServiceAdmin(existing().serviceId);
+    }
+
+    // Attendance sessions & records
+    match /attendanceSessions/{sessionId} {
+      allow get, list: if isSignedIn() && isSameService(existing().serviceId);
+      allow create, update: if isVerified() && isValidId(sessionId) &&
+        hasValidBaseServiceWrite(incoming()) &&
+        (hasAssistantPerm(incoming().serviceId, 'manage_attendance') ||
+         (isSameService(incoming().serviceId) && userDoc().role == 'servant'));
+      allow delete: if isServiceAdmin(existing().serviceId);
+    }
+
+    match /attendanceRecords/{recordId} {
+      allow get, list: if isSignedIn() && isServiceStaff(existing().serviceId);
+      allow create, update: if isVerified() && isValidId(recordId) &&
+        hasValidBaseServiceWrite(incoming()) &&
+        (hasAssistantPerm(incoming().serviceId, 'manage_attendance') ||
+         hasAssistantPerm(incoming().serviceId, 'edit_attendance') ||
+         (isSameService(incoming().serviceId) && userDoc().role == 'servant'));
+      allow delete: if isServiceAdmin(existing().serviceId);
+    }
+
+    // Weekly Preparations & Comments
+    match /preparations/{prepId} {
+      allow get, list: if isSignedIn() && isServiceStaff(existing().serviceId);
+      allow create: if isVerified() && isValidId(prepId) &&
+        hasValidBaseServiceWrite(incoming()) &&
+        isServiceStaff(incoming().serviceId) &&
+        incoming().servantUid == request.auth.uid;
+      allow update: if isVerified() && isValidId(prepId) &&
+        incoming().serviceId == existing().serviceId &&
+        (hasAssistantPerm(existing().serviceId, 'review_preparations') ||
+         (existing().servantUid == request.auth.uid && isSameService(existing().serviceId)));
+      allow delete: if isServiceAdmin(existing().serviceId);
+
+      match /comments/{commentId} {
+        allow get, list: if isSignedIn() && isServiceStaff(get(/databases/$(database)/documents/preparations/$(prepId)).data.serviceId);
+        allow create: if isVerified() && isServiceStaff(get(/databases/$(database)/documents/preparations/$(prepId)).data.serviceId);
+        allow update, delete: if false;
+      }
+    }
+
+    // Absence Requests
+    match /absenceRequests/{requestId} {
+      allow get, list: if isSignedIn() && isServiceStaff(existing().serviceId);
+      allow create: if isVerified() && isValidId(requestId) &&
+        hasValidBaseServiceWrite(incoming()) &&
+        isServiceStaff(incoming().serviceId) &&
+        incoming().servantUid == request.auth.uid;
+      allow update: if isVerified() && isValidId(requestId) &&
+        incoming().serviceId == existing().serviceId &&
+        hasAssistantPerm(existing().serviceId, 'manage_absences');
+      allow delete: if isServiceAdmin(existing().serviceId);
+    }
+
+    // Announcements
+    match /announcements/{announcementId} {
+      allow get, list: if isSignedIn() && isSameService(existing().serviceId);
+      allow create: if isVerified() && isValidId(announcementId) &&
+        hasValidBaseServiceWrite(incoming()) &&
+        hasAssistantPerm(incoming().serviceId, 'manage_announcements');
+      allow update: if isVerified() && isValidId(announcementId) &&
+        incoming().serviceId == existing().serviceId &&
+        hasAssistantPerm(existing().serviceId, 'manage_announcements');
+      allow delete: if isServiceAdmin(existing().serviceId);
+    }
+
+    // Notifications — recipient scoped
+    match /notifications/{notificationId} {
+      allow get, list: if isSignedIn() && (
+        existing().recipientUid == request.auth.uid ||
+        isServiceAdmin(existing().serviceId)
+      );
+      allow create: if isVerified() && isValidId(notificationId) &&
+        hasValidBaseServiceWrite(incoming()) &&
+        isServiceStaff(incoming().serviceId);
+      allow update: if isVerified() && isValidId(notificationId) &&
+        existing().recipientUid == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isServiceAdmin(existing().serviceId);
+    }
+
+    // Birthday Notification Log (idempotent)
+    match /birthdayNotifications/{notifId} {
+      allow get, list: if isSignedIn() && isServiceStaff(existing().serviceId);
+      allow create: if isVerified() && isValidId(notifId) &&
+        hasValidBaseServiceWrite(incoming()) &&
+        isServiceStaff(incoming().serviceId);
+      allow update, delete: if false;
+    }
+
+    // Rewards
+    match /rewards/{rewardId} {
+      allow get, list: if isSignedIn() && isServiceStaff(existing().serviceId);
+      allow create: if isVerified() && isValidId(rewardId) &&
+        hasValidBaseServiceWrite(incoming()) &&
+        hasAssistantPerm(incoming().serviceId, 'manage_rewards');
+      allow update, delete: if isServiceAdmin(existing().serviceId);
+    }
+
+    // Pastoral Follow-ups — STRICTLY staff only (never students!)
+    match /followUps/{followUpId} {
+      allow get, list: if isSignedIn() && isServiceStaff(existing().serviceId);
+      allow create: if isVerified() && isValidId(followUpId) &&
+        hasValidBaseServiceWrite(incoming()) &&
+        isServiceStaff(incoming().serviceId);
+      allow update: if isVerified() && isValidId(followUpId) &&
+        incoming().serviceId == existing().serviceId &&
+        isServiceAdmin(existing().serviceId);
+      allow delete: if isServiceAdmin(existing().serviceId);
+    }
+
+    // Immutable Append-Only Activity Logs
+    match /activityLogs/{logId} {
+      allow get, list: if isSignedIn() && (
+        isServiceAdmin(existing().serviceId) ||
+        hasAssistantPerm(existing().serviceId, 'view_reports')
+      );
+      allow create: if isVerified() && isValidId(logId) &&
+        hasValidBaseServiceWrite(incoming()) &&
+        isServiceStaff(incoming().serviceId) &&
+        incoming().actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,26 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerEmail() {
+      return isSignedIn() && request.auth.token.email == 'ts199075@gmail.com';
+    }
+
+    // Enforce service-level folder isolation: /services/{serviceId}/...
+    match /services/{serviceId}/{allPaths=**} {
+      allow read: if isSignedIn() && (serviceId == 'boys' || serviceId == 'girls') && (
+        isOwnerEmail() ||
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.serviceId == serviceId
+      );
+      allow write: if isSignedIn() && (serviceId == 'boys' || serviceId == 'girls') &&
+        request.resource.size < 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*|application/pdf') && (
+        isOwnerEmail() ||
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.serviceId == serviceId
+      );
+    }
+  }
+}

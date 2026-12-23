@@ -1,0 +1,6 @@
+{
+  "name": "إدارة خدمة الكنيسة",
+  "description": "منصة متكاملة لإدارة خدمة الأولاد والبنات (إعدادي وثانوي) بعزل كامل للبيانات ونظام صلاحيات متقدم ومتابعة الحضور والافتقاد والتحضيرات والمكافآت.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

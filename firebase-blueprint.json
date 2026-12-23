@@ -1,0 +1,441 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated user account profile with strict service isolation and RBAC role",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "role": { "type": "string", "enum": ["admin", "assistant", "servant", "student"] },
+        "status": { "type": "string", "enum": ["active", "pending", "suspended"] },
+        "permissions": { "type": "array" },
+        "assignedClassIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "serviceId", "role", "status", "createdAt"]
+    },
+    "ServiceEnvironment": {
+      "title": "ServiceEnvironment",
+      "description": "Configuration for boys or girls service environment",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "nameAr": { "type": "string", "maxLength": 120 },
+        "nameEn": { "type": "string", "maxLength": 120 },
+        "descriptionAr": { "type": "string", "maxLength": 400 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "nameAr"]
+    },
+    "RegistrationRequest": {
+      "title": "RegistrationRequest",
+      "description": "Pending student registration submission awaiting admin approval",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "submitterUid": { "type": "string", "maxLength": 128 },
+        "fullNameAr": { "type": "string", "maxLength": 140 },
+        "fullNameEn": { "type": "string", "maxLength": 140 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "birthDate": { "type": "string", "maxLength": 20 },
+        "gender": { "type": "string", "enum": ["male", "female"] },
+        "address": { "type": "string", "maxLength": 300 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "parentName": { "type": "string", "maxLength": 140 },
+        "parentPhone": { "type": "string", "maxLength": 30 },
+        "parentRelationship": { "type": "string", "maxLength": 60 },
+        "emergencyContact": { "type": "string", "maxLength": 140 },
+        "schoolName": { "type": "string", "maxLength": 160 },
+        "stage": { "type": "string", "enum": ["middle", "high"] },
+        "grade": { "type": "string", "maxLength": 60 },
+        "academicYear": { "type": "string", "maxLength": 40 },
+        "classId": { "type": "string", "maxLength": 128 },
+        "hobbies": { "type": "string", "maxLength": 400 },
+        "talents": { "type": "string", "maxLength": 400 },
+        "skills": { "type": "string", "maxLength": 400 },
+        "interests": { "type": "string", "maxLength": 400 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "customFields": { "type": "object" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reviewNote": { "type": "string", "maxLength": 400 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "submitterUid", "fullNameAr", "birthDate", "phone", "parentPhone", "stage", "grade", "status", "createdAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Approved student profile isolated by serviceId",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "userId": { "type": "string", "maxLength": 128 },
+        "fullNameAr": { "type": "string", "maxLength": 140 },
+        "fullNameEn": { "type": "string", "maxLength": 140 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "birthDate": { "type": "string", "maxLength": 20 },
+        "gender": { "type": "string", "enum": ["male", "female"] },
+        "address": { "type": "string", "maxLength": 300 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "parentName": { "type": "string", "maxLength": 140 },
+        "parentPhone": { "type": "string", "maxLength": 30 },
+        "parentRelationship": { "type": "string", "maxLength": 60 },
+        "emergencyContact": { "type": "string", "maxLength": 140 },
+        "schoolName": { "type": "string", "maxLength": 160 },
+        "stage": { "type": "string", "enum": ["middle", "high"] },
+        "grade": { "type": "string", "maxLength": 60 },
+        "academicYear": { "type": "string", "maxLength": 40 },
+        "classId": { "type": "string", "maxLength": 128 },
+        "hobbies": { "type": "string", "maxLength": 400 },
+        "talents": { "type": "string", "maxLength": 400 },
+        "skills": { "type": "string", "maxLength": 400 },
+        "interests": { "type": "string", "maxLength": 400 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "customFields": { "type": "object" },
+        "status": { "type": "string", "enum": ["active", "suspended", "archived"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "fullNameAr", "birthDate", "gender", "status", "createdAt"]
+    },
+    "Servant": {
+      "title": "Servant",
+      "description": "Servant record isolated by serviceId",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "userId": { "type": "string", "maxLength": 128 },
+        "fullNameAr": { "type": "string", "maxLength": 140 },
+        "email": { "type": "string", "maxLength": 200 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "birthDate": { "type": "string", "maxLength": 20 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "address": { "type": "string", "maxLength": 300 },
+        "education": { "type": "string", "maxLength": 160 },
+        "educationalLevel": { "type": "string", "maxLength": 100 },
+        "assignedClassIds": { "type": "array" },
+        "responsibilities": { "type": "string", "maxLength": 400 },
+        "joiningDate": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["active", "suspended", "archived"] },
+        "notes": { "type": "string", "maxLength": 800 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "fullNameAr", "phone", "status", "createdAt"]
+    },
+    "Assistant": {
+      "title": "Assistant",
+      "description": "Assistant secretary with granular permissions",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "userId": { "type": "string", "maxLength": 128 },
+        "fullNameAr": { "type": "string", "maxLength": 140 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "permissions": { "type": "array" },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "fullNameAr", "email", "permissions", "status", "createdAt"]
+    },
+    "ServiceClass": {
+      "title": "ServiceClass",
+      "description": "Middle or high school class within a service",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "nameAr": { "type": "string", "maxLength": 120 },
+        "stage": { "type": "string", "enum": ["middle", "high", "custom"] },
+        "grade": { "type": "string", "maxLength": 60 },
+        "academicYear": { "type": "string", "maxLength": 40 },
+        "servantIds": { "type": "array" },
+        "assistantServantIds": { "type": "array" },
+        "meetingDay": { "type": "string", "maxLength": 40 },
+        "room": { "type": "string", "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "isActive": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "nameAr", "stage", "grade", "isActive", "createdAt"]
+    },
+    "AcademicYear": {
+      "title": "AcademicYear",
+      "description": "Academic year definition per service",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "name": { "type": "string", "maxLength": 60 },
+        "startDate": { "type": "string", "maxLength": 20 },
+        "endDate": { "type": "string", "maxLength": 20 },
+        "isCurrent": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "name", "isCurrent", "createdAt"]
+    },
+    "AttendanceSession": {
+      "title": "AttendanceSession",
+      "description": "Recorded weekly Friday service session",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "date": { "type": "string", "maxLength": 20 },
+        "title": { "type": "string", "maxLength": 160 },
+        "academicYear": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "date", "title", "createdBy", "createdAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Unique student attendance entry per session",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 20 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "classId": { "type": "string", "maxLength": 128 },
+        "servicePresent": { "type": "boolean" },
+        "liturgyPresent": { "type": "boolean" },
+        "communionPresent": { "type": "boolean" },
+        "tunicPresent": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "recordedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "sessionId", "date", "studentId", "servicePresent", "recordedBy"]
+    },
+    "Preparation": {
+      "title": "Preparation",
+      "description": "Weekly servant lesson preparation with feedback and review workflow",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "servantUid": { "type": "string", "maxLength": 128 },
+        "servantName": { "type": "string", "maxLength": 140 },
+        "classId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 180 },
+        "serviceDate": { "type": "string", "maxLength": 20 },
+        "content": { "type": "string", "maxLength": 4000 },
+        "notes": { "type": "string", "maxLength": 800 },
+        "attachments": { "type": "array" },
+        "status": { "type": "string", "enum": ["submitted", "under_review", "approved", "requires_changes"] },
+        "version": { "type": "number" },
+        "feedback": { "type": "string", "maxLength": 1000 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "servantUid", "servantName", "classId", "title", "serviceDate", "content", "status", "createdAt"]
+    },
+    "AbsenceRequest": {
+      "title": "AbsenceRequest",
+      "description": "Servant absence or excuse request",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "servantUid": { "type": "string", "maxLength": 128 },
+        "servantName": { "type": "string", "maxLength": 140 },
+        "requestedDate": { "type": "string", "maxLength": 20 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "explanation": { "type": "string", "maxLength": 1000 },
+        "attachmentUrl": { "type": "string", "maxLength": 500 },
+        "attachmentName": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "info_requested"] },
+        "adminComment": { "type": "string", "maxLength": 600 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "servantUid", "servantName", "requestedDate", "reason", "status", "createdAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Service-isolated announcement with targeting",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "title": { "type": "string", "maxLength": 180 },
+        "body": { "type": "string", "maxLength": 3000 },
+        "targetAudience": { "type": "string", "enum": ["all", "servants", "students", "class"] },
+        "targetClassId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["draft", "scheduled", "published", "archived"] },
+        "scheduledAt": { "type": "string", "maxLength": 40 },
+        "attachmentUrl": { "type": "string", "maxLength": 500 },
+        "attachmentName": { "type": "string", "maxLength": 160 },
+        "readBy": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 140 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "title", "body", "targetAudience", "status", "createdBy", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification scoped by serviceId and recipient",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "recipientUid": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "maxLength": 60 },
+        "title": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 600 },
+        "isRead": { "type": "boolean" },
+        "relatedType": { "type": "string", "maxLength": 60 },
+        "relatedId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "recipientUid", "category", "title", "message", "isRead", "createdAt"]
+    },
+    "BirthdayNotification": {
+      "title": "BirthdayNotification",
+      "description": "Idempotent birthday reminder record per student per year",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 140 },
+        "year": { "type": "number" },
+        "age": { "type": "number" },
+        "birthDate": { "type": "string", "maxLength": 20 },
+        "notifiedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "studentId", "studentName", "year", "age", "notifiedAt"]
+    },
+    "Reward": {
+      "title": "Reward",
+      "description": "Admin-confirmed student attendance reward",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 140 },
+        "classId": { "type": "string", "maxLength": 128 },
+        "periodType": { "type": "string", "enum": ["monthly", "quarterly", "semiannual", "annual"] },
+        "periodLabel": { "type": "string", "maxLength": 80 },
+        "attendancePercent": { "type": "number" },
+        "sessionsCount": { "type": "number" },
+        "attendedCount": { "type": "number" },
+        "rewardTitle": { "type": "string", "maxLength": 160 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "awardedBy": { "type": "string", "maxLength": 128 },
+        "awardedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "studentId", "studentName", "periodType", "periodLabel", "rewardTitle", "awardedBy", "awardedAt"]
+    },
+    "FollowUp": {
+      "title": "FollowUp",
+      "description": "Private pastoral care and follow-up record for students",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 140 },
+        "type": { "type": "string", "enum": ["visit", "call", "parent", "absence", "note"] },
+        "summary": { "type": "string", "maxLength": 1500 },
+        "isConfidential": { "type": "boolean" },
+        "followUpDate": { "type": "string", "maxLength": 20 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 140 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "studentId", "studentName", "type", "summary", "followUpDate", "createdBy", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Append-only audit trail for service operations",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 140 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "maxLength": 100 },
+        "targetType": { "type": "string", "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "actorUid", "actorName", "actorRole", "action", "targetType", "createdAt"]
+    },
+    "CustomRegistrationField": {
+      "title": "CustomRegistrationField",
+      "description": "Configurable registration field shared automatically across boys and girls services",
+      "type": "object",
+      "properties": {
+        "fieldKey": { "type": "string", "maxLength": 60 },
+        "labelAr": { "type": "string", "maxLength": 120 },
+        "labelEn": { "type": "string", "maxLength": 120 },
+        "fieldType": { "type": "string", "enum": ["text", "textarea", "number", "select", "date"] },
+        "section": { "type": "string", "enum": ["personal", "educational", "interests", "family"] },
+        "options": { "type": "array" },
+        "required": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fieldKey", "labelAr", "fieldType", "section", "required", "isActive", "createdAt"]
+    },
+    "ServiceSettings": {
+      "title": "ServiceSettings",
+      "description": "Per-service operational configuration",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "enum": ["boys", "girls"] },
+        "serviceNameAr": { "type": "string", "maxLength": 120 },
+        "assistantManagementEnabled": { "type": "boolean" },
+        "rewardMinPercent": { "type": "number" },
+        "rewardWindowSessions": { "type": "number" },
+        "trackLiturgy": { "type": "boolean" },
+        "trackCommunion": { "type": "boolean" },
+        "trackTunic": { "type": "boolean" },
+        "birthdayNotificationsEnabled": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "serviceNameAr", "assistantManagementEnabled", "rewardMinPercent", "rewardWindowSessions"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/User" }, "description": "User accounts and RBAC roles" },
+    "/serviceEnvironments/{serviceId}": { "schema": { "$ref": "#/entities/ServiceEnvironment" }, "description": "Boys and Girls environments" },
+    "/registrationRequests/{requestId}": { "schema": { "$ref": "#/entities/RegistrationRequest" }, "description": "Pending student registrations" },
+    "/students/{studentId}": { "schema": { "$ref": "#/entities/Student" }, "description": "Approved students" },
+    "/servants/{servantId}": { "schema": { "$ref": "#/entities/Servant" }, "description": "Servants directory" },
+    "/assistants/{assistantId}": { "schema": { "$ref": "#/entities/Assistant" }, "description": "Assistant secretaries" },
+    "/classes/{classId}": { "schema": { "$ref": "#/entities/ServiceClass" }, "description": "Middle and high school classes" },
+    "/academicYears/{yearId}": { "schema": { "$ref": "#/entities/AcademicYear" }, "description": "Academic years" },
+    "/attendanceSessions/{sessionId}": { "schema": { "$ref": "#/entities/AttendanceSession" }, "description": "Friday service sessions" },
+    "/attendanceRecords/{recordId}": { "schema": { "$ref": "#/entities/AttendanceRecord" }, "description": "Student attendance records" },
+    "/preparations/{prepId}": { "schema": { "$ref": "#/entities/Preparation" }, "description": "Weekly servant preparations" },
+    "/absenceRequests/{requestId}": { "schema": { "$ref": "#/entities/AbsenceRequest" }, "description": "Servant absence requests" },
+    "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Service announcements" },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "In-app notifications" },
+    "/birthdayNotifications/{notifId}": { "schema": { "$ref": "#/entities/BirthdayNotification" }, "description": "Idempotent birthday logs" },
+    "/rewards/{rewardId}": { "schema": { "$ref": "#/entities/Reward" }, "description": "Confirmed student rewards" },
+    "/followUps/{followUpId}": { "schema": { "$ref": "#/entities/FollowUp" }, "description": "Private pastoral follow-ups" },
+    "/activityLogs/{logId}": { "schema": { "$ref": "#/entities/ActivityLog" }, "description": "Append-only audit trail" },
+    "/customRegistrationFields/{fieldId}": { "schema": { "$ref": "#/entities/CustomRegistrationField" }, "description": "Shared custom registration fields" },
+    "/serviceSettings/{serviceId}": { "schema": { "$ref": "#/entities/ServiceSettings" }, "description": "Per-service settings" }
+  }
+}

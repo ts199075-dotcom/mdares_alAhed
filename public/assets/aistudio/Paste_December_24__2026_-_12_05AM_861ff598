@@ -1,0 +1,1181 @@
+# MASTER PROMPT — CHURCH SERVICE MANAGEMENT SYSTEM
+## Complete Full-Stack Web Application | Boys & Girls Services
+
+Act as an elite Senior Software Architect, Senior Full-Stack Developer, Product Designer, UI/UX Engineer, Database Architect, and Firebase Security Specialist.
+
+Your task is to DESIGN, DEVELOP, AND IMPLEMENT a complete, production-ready Church Service Management System for managing middle-school and high-school boys and girls.
+
+This is a complete software engineering project, not a UI prototype, not a landing page, and not a demonstration.
+
+You must implement the complete frontend, backend, database, authentication, authorization, business logic, automation, notifications, reports, and responsive experience.
+
+Do not stop after generating a plan or creating the first few screens.
+
+The final result must be a fully functional, integrated application.
+
+==================================================
+1. PROJECT VISION AND CORE ARCHITECTURE
+==================================================
+
+Build one unified platform containing two independent service environments:
+
+A. BOYS SERVICE
+- Middle School Boys.
+- High School Boys.
+- Boys Service Admin (Service Secretary).
+- Male Assistant Secretaries.
+- Male Servants.
+- Served Boys (Students).
+
+B. GIRLS SERVICE
+- Middle School Girls.
+- High School Girls.
+- Girls Service Admin (Service Secretary).
+- Female Assistant Secretaries.
+- Female Servants.
+- Served Girls (Students).
+
+IMPORTANT:
+
+This is ONE application with TWO completely isolated management environments.
+
+Both environments must share:
+- One codebase.
+- One design system.
+- One database architecture.
+- One authentication system.
+- One set of reusable UI components.
+- One shared business logic layer.
+- One feature development lifecycle.
+
+Every new feature must automatically work in both environments without implementing it twice.
+
+For example:
+If a new student registration field, attendance feature, report, or management module is added, it must be available in both environments.
+
+However, data and permissions must remain strictly isolated.
+
+Use a multi-tenant architecture with a mandatory service identifier:
+- boys
+- girls
+
+Every relevant database record must belong to its correct service.
+
+Never rely on frontend filtering alone to isolate data.
+
+All access must be validated through backend logic and Firestore Security Rules.
+
+==================================================
+2. DESIGN SYSTEM AND UI/UX
+==================================================
+
+Create a premium, professional, modern SaaS interface.
+
+The visual quality must look like a real product designed by an experienced product design team.
+
+IMPORTANT: Avoid the typical AI-generated dashboard appearance.
+
+DO NOT:
+- Use excessive gradients.
+- Use excessive glassmorphism.
+- Use random decorative illustrations.
+- Use unnecessary 3D effects.
+- Overload the interface with cards.
+- Use emoji as navigation icons.
+- Use oversized headings everywhere.
+- Use inconsistent spacing.
+- Use generic AI dashboard templates.
+
+DESIGN DIRECTION:
+
+Premium Dark Professional Interface.
+
+Use:
+- Deep navy and dark indigo surfaces.
+- Carefully balanced blue and purple accents.
+- Subtle differentiation between boys and girls environments.
+- Professional typography.
+- Consistent Lucide icons.
+- Elegant shadows.
+- Restrained gradients.
+- Clean tables.
+- Beautiful forms.
+- Professional charts.
+- Subtle micro-interactions.
+- Smooth transitions.
+
+The interface must prioritize readability, usability, accessibility, and practical daily use.
+
+Create a complete reusable design system including:
+- Color tokens.
+- Typography scale.
+- Spacing system.
+- Border radiuses.
+- Shadows.
+- Buttons.
+- Inputs.
+- Dropdowns.
+- Tables.
+- Modals.
+- Cards.
+- Navigation.
+- Alerts.
+- Toast notifications.
+- Loading states.
+- Empty states.
+- Error states.
+
+Support Arabic RTL as the primary interface language.
+
+Prepare the architecture for English localization.
+
+All pages must support desktop, tablet, and mobile.
+
+MOBILE EXPERIENCE:
+
+Do not simply shrink the desktop layout.
+
+Create a properly optimized mobile experience:
+- Mobile navigation.
+- Responsive dashboards.
+- Mobile-friendly tables.
+- Touch-friendly buttons.
+- Optimized forms.
+- Mobile notifications.
+- Responsive profile pages.
+
+==================================================
+3. APPLICATION ENTRY AND AUTHENTICATION
+==================================================
+
+Create an attractive application entry screen.
+
+Display:
+- Church service branding.
+- Application logo.
+- Welcome message.
+- Boys Service entry.
+- Girls Service entry.
+
+Each service has its own login environment.
+
+Authentication must use Firebase Authentication.
+
+Support:
+- Email and password.
+- Google sign-in if enabled.
+- Secure logout.
+- Password reset.
+- Session persistence.
+- Protected routes.
+- Account status verification.
+
+After login, determine the user's actual service and role from trusted database records.
+
+Never allow users to choose their administrative role themselves.
+
+Never allow users to switch between boys and girls by changing a URL or browser state.
+
+A boys account must always enter the boys environment.
+
+A girls account must always enter the girls environment.
+
+==================================================
+4. USER ROLES AND ROLE-BASED ACCESS CONTROL
+==================================================
+
+Implement a complete RBAC system.
+
+ROLE 1: BOYS SERVICE ADMIN
+
+Independent dashboard with complete administrative control over boys service.
+
+ROLE 2: GIRLS SERVICE ADMIN
+
+Independent dashboard with complete administrative control over girls service.
+
+These administrators must have separate accounts, separate data access, and separate dashboards.
+
+ROLE 3: ASSISTANT SECRETARY
+
+Each service Admin can enable or disable assistant management.
+
+The Admin can:
+- Create assistant accounts.
+- Assign permissions individually.
+- Edit permissions.
+- Suspend assistants.
+- Reactivate assistants.
+- View assistant activity.
+
+Create granular permissions:
+
+- View students.
+- Add students.
+- Edit students.
+- Delete/archive students.
+- Approve registrations.
+- Manage servants.
+- Manage attendance.
+- Edit attendance.
+- View reports.
+- Export reports.
+- Manage preparations.
+- Review preparations.
+- Manage absence requests.
+- Manage announcements.
+- Manage notifications.
+- Manage classes.
+- Manage settings.
+
+Never automatically grant all permissions to an assistant.
+
+ROLE 4: SERVANTS
+
+Servants can:
+- Access their assigned service.
+- View authorized student information.
+- View assigned classes.
+- Record attendance when authorized.
+- Submit weekly preparations.
+- Upload PDF documents.
+- Upload images.
+- Receive feedback.
+- Submit absence requests.
+- View their preparation history.
+- View announcements.
+- Receive notifications.
+
+ROLE 5: STUDENTS
+
+Students can:
+- Register.
+- Access their own account after approval.
+- View their own profile.
+- View their attendance.
+- View permitted announcements.
+- Receive notifications.
+- Update permitted personal details.
+
+Students must never access other students' private information.
+
+All roles and permissions must be enforced on the backend, not just hidden in the frontend.
+
+==================================================
+5. STUDENT REGISTRATION AND MANAGEMENT
+==================================================
+
+Create a comprehensive student registration system.
+
+Both environments must use the same configurable registration system.
+
+REGISTRATION FIELDS:
+
+PERSONAL INFORMATION:
+- Full Arabic name.
+- English name (optional).
+- Profile picture.
+- Date of birth.
+- Automatically calculated age.
+- Gender.
+- Detailed home address.
+- Phone number.
+- Parent/guardian phone number.
+- Emergency contact.
+
+EDUCATIONAL INFORMATION:
+- School name.
+- Educational stage.
+- Academic year.
+- Grade.
+- Class.
+
+PERSONAL INTERESTS:
+- Hobbies.
+- Talents.
+- Skills.
+- Interests.
+- Additional notes.
+
+FAMILY INFORMATION:
+- Parent/guardian name.
+- Parent/guardian phone.
+- Relationship.
+- Emergency contact information.
+
+Allow administrators to add custom registration fields.
+
+Any new registration field must automatically become available in both service environments.
+
+REGISTRATION WORKFLOW:
+
+1. Student submits registration.
+2. Validate all required fields.
+3. Create a pending registration request.
+4. Set account status to PENDING.
+5. Notify the correct Service Admin.
+6. Display this Arabic message:
+
+"شكراً ليك يا جميل إنك سجلت عندنا في البرنامج ❤️
+
+بياناتك وصلت بنجاح، برجاء انتظار موافقة أمين خدمتك."
+
+7. Admin reviews the registration.
+8. Admin approves or rejects it.
+9. Student receives the result notification.
+10. Approved students gain access to their student dashboard.
+
+Admin must also be able to add students manually.
+
+STUDENT MANAGEMENT FEATURES:
+
+- Search.
+- Advanced filters.
+- Sorting.
+- Pagination.
+- Profile viewing.
+- Editing.
+- Archiving.
+- Account activation.
+- Account suspension.
+- Class assignment.
+- Academic year management.
+- Attendance history.
+- Registration history.
+
+Create complete student profile pages.
+
+==================================================
+6. ADMIN DASHBOARDS
+==================================================
+
+Create two separate dashboards using the same reusable dashboard components.
+
+BOYS ADMIN DASHBOARD:
+
+Show:
+- Total boys.
+- Active students.
+- Pending registrations.
+- Weekly attendance percentage.
+- Attended students.
+- Absent students.
+- Students eligible for rewards.
+- Total male servants.
+- Pending preparations.
+- Pending absence requests.
+- Upcoming birthdays.
+- Recent activities.
+
+GIRLS ADMIN DASHBOARD:
+
+Show the same types of statistics using girls service data only.
+
+DASHBOARD COMPONENTS:
+
+- Welcome section.
+- Current date.
+- Statistics.
+- Attendance charts.
+- Monthly performance.
+- Upcoming events.
+- Birthday reminders.
+- Recent notifications.
+- Pending tasks.
+- Quick actions.
+- Recent activities.
+
+Every statistic and chart must use actual database data.
+
+Create meaningful empty states when there is no data.
+
+Never display fabricated statistics as real information.
+
+==================================================
+7. STUDENT MANAGEMENT MODULE
+==================================================
+
+Create a dedicated student management section.
+
+Include:
+- Students directory.
+- Advanced search.
+- Class filters.
+- Grade filters.
+- Academic year filters.
+- Gender-specific service isolation.
+- Student profile.
+- Personal information.
+- Parent information.
+- Educational information.
+- Attendance history.
+- Rewards history.
+- Registration status.
+- Notes.
+
+Allow authorized administrators to edit and manage records.
+
+==================================================
+8. SERVANTS MANAGEMENT MODULE
+==================================================
+
+Create a complete servants management system.
+
+SERVANT PROFILE:
+
+- Full name.
+- Profile picture.
+- Date of birth.
+- Automatically calculated age.
+- Phone number.
+- Address.
+- School/university information.
+- Educational level.
+- Assigned class.
+- Service responsibilities.
+- Service joining date.
+- Account status.
+- Additional notes.
+
+ADMIN FEATURES:
+
+- Add servants.
+- Edit servants.
+- Activate accounts.
+- Suspend accounts.
+- Assign classes.
+- Assign responsibilities.
+- View servant history.
+- Manage access permissions.
+- View preparation history.
+- View absence history.
+
+Create a dedicated servant profile page.
+
+==================================================
+9. CLASSES MANAGEMENT
+==================================================
+
+Create a complete class management module.
+
+Support:
+- Middle School.
+- High School.
+- Custom grade groups.
+- Academic year assignment.
+- Class creation.
+- Class editing.
+- Student assignment.
+- Servant assignment.
+- Assistant servant assignment.
+- Class attendance reports.
+- Class statistics.
+
+Each class must belong to its service environment.
+
+Allow students to move between classes while preserving their historical records.
+
+==================================================
+10. WEEKLY ATTENDANCE MANAGEMENT
+==================================================
+
+This is a critical module.
+
+Create a complete Friday service attendance system.
+
+Track four attendance categories:
+
+1. Friday service attendance.
+2. Church liturgy attendance.
+3. Communion participation.
+4. Tunic attendance (boys only).
+
+For girls, completely hide the tunic field.
+
+ATTENDANCE TABLE:
+
+- Student profile picture.
+- Student name.
+- Class.
+- Service attendance.
+- Liturgy attendance.
+- Communion.
+- Tunic for boys.
+- Notes.
+
+ATTENDANCE FEATURES:
+
+- Mark present.
+- Mark absent.
+- Edit attendance with permission.
+- Search students.
+- Filter by class.
+- Filter by grade.
+- Select attendance date.
+- View historical attendance.
+- Add notes.
+- Save attendance.
+- View attendance summaries.
+
+Prevent duplicate records for the same student and meeting.
+
+Create an attendance session for each Friday service.
+
+Allow authorized servants to record attendance for assigned classes.
+
+Admin can review and modify records according to permissions.
+
+Maintain an audit log of attendance changes.
+
+==================================================
+11. ATTENDANCE ANALYTICS AND REPORTS
+==================================================
+
+Build a complete reporting and analytics engine.
+
+SUPPORTED PERIODS:
+
+- Weekly.
+- Monthly.
+- Quarterly (3 months).
+- Semiannual (6 months).
+- Annual (12 months).
+
+For each period calculate:
+
+- Total meetings.
+- Attendance count.
+- Absence count.
+- Attendance percentage.
+- Liturgy attendance percentage.
+- Communion participation.
+- Tunic attendance percentage where applicable.
+- Student performance.
+- Class performance.
+
+REPORTING FEATURES:
+
+- Attendance charts.
+- Attendance rankings.
+- Most committed students.
+- Repeated absences.
+- Students needing follow-up.
+- Class comparisons.
+- Period comparisons.
+- Exportable reports.
+
+Allow date range selection.
+
+Use actual recorded service sessions for calculations.
+
+Do not assume every Friday was a meeting.
+
+==================================================
+12. MONTHLY REWARDS SYSTEM
+==================================================
+
+Create a monthly rewards module.
+
+After every four recorded weekly service meetings, calculate attendance eligibility.
+
+The Admin can:
+- View eligible students.
+- View attendance percentage.
+- Review performance.
+- Select reward recipients.
+- Record rewards.
+- Add reward descriptions.
+- Add notes.
+- View previous reward history.
+
+Provide quarterly, semiannual, and annual recognition reports as well.
+
+Allow the Admin to configure reward eligibility criteria.
+
+Do not automatically reward students without administrative confirmation.
+
+==================================================
+13. AUTOMATED BIRTHDAY MANAGEMENT
+==================================================
+
+Implement a reliable birthday automation system.
+
+Requirements:
+
+- Automatically calculate student age.
+- Display upcoming birthdays.
+- Display birthdays for the current month.
+- Send a notification at 12:00 AM on the birthday.
+- Notify only the correct Service Admin and authorized recipients.
+- Display student name.
+- Display profile picture.
+- Display current age.
+- Maintain notification history.
+
+Use Firebase Cloud Functions scheduled tasks.
+
+Timezone: Africa/Cairo.
+
+Ensure:
+- No duplicate birthday notifications.
+- Correct timezone handling.
+- Reliable scheduled execution.
+- Error logging.
+
+Do not use frontend timers for this automation.
+
+==================================================
+14. WEEKLY PREPARATION MANAGEMENT
+==================================================
+
+Build a complete preparation management system.
+
+SERVANT FEATURES:
+
+Each servant can submit weekly preparation containing:
+
+- Preparation title.
+- Class.
+- Service date.
+- Preparation content/description.
+- PDF attachments.
+- Multiple image attachments.
+- Additional notes.
+
+Preparation statuses:
+
+- Submitted.
+- Under Review.
+- Approved.
+- Requires Changes.
+
+ADMIN FEATURES:
+
+- View all preparations.
+- Filter by servant.
+- Filter by class.
+- Filter by date.
+- Preview PDF files.
+- Preview images.
+- Download attachments.
+- Add comments.
+- Send feedback.
+- Request modifications.
+- Approve preparations.
+- View previous versions.
+- Maintain preparation history.
+
+SERVANT NOTIFICATIONS:
+
+Notify the servant when:
+- Preparation is received.
+- Admin reviews it.
+- Admin adds comments.
+- Admin requests changes.
+- Preparation is approved.
+
+Maintain a complete discussion and history for each preparation.
+
+Use secure Firebase Storage access.
+
+==================================================
+15. ABSENCE AND EXCUSE MANAGEMENT
+==================================================
+
+Create an absence request system for servants.
+
+SERVANT FORM:
+
+- Requested date.
+- Reason for absence.
+- Optional attachment.
+- Additional explanation.
+
+ADMIN ACTIONS:
+
+- View requests.
+- Approve.
+- Reject.
+- Request additional information.
+- Add comments.
+
+Show request status:
+- Pending.
+- Approved.
+- Rejected.
+
+Notify the servant of every decision.
+
+Maintain a complete absence history.
+
+==================================================
+16. NOTIFICATIONS CENTER
+==================================================
+
+Create a complete notification center.
+
+Notification categories:
+
+- New registration.
+- Registration approval.
+- Registration rejection.
+- Upcoming birthday.
+- Birthday reminder.
+- Attendance alerts.
+- Preparation submission.
+- Preparation feedback.
+- Preparation approval.
+- Absence request.
+- Absence decision.
+- Announcements.
+- Administrative updates.
+
+Features:
+- Read/unread.
+- Notification timestamps.
+- Notification categories.
+- Mark as read.
+- Mark all as read.
+- Notification history.
+- Notification preferences.
+
+Support in-app notifications and Firebase Cloud Messaging push notifications where configured.
+
+Ensure notification delivery respects service isolation and user permissions.
+
+==================================================
+17. ANNOUNCEMENTS MANAGEMENT
+==================================================
+
+Create a dedicated announcements module.
+
+Admin can:
+- Create announcements.
+- Edit announcements.
+- Publish announcements.
+- Schedule announcements.
+- Archive announcements.
+- Attach files or images.
+- Target all users.
+- Target servants.
+- Target students.
+- Target specific classes.
+
+Track read receipts.
+
+Each announcement must remain inside its own service environment.
+
+==================================================
+18. STUDENT FOLLOW-UP AND PASTORAL CARE
+==================================================
+
+Create a student follow-up module.
+
+Allow authorized servants and administrators to:
+- Add private student notes.
+- Record follow-up visits.
+- Record communication with parents.
+- Record absence follow-up.
+- Record important observations.
+- Maintain follow-up history.
+
+Restrict sensitive notes to specifically authorized roles.
+
+Never expose private follow-up notes to students or unauthorized servants.
+
+==================================================
+19. ACTIVITY LOGS
+==================================================
+
+Implement an audit log.
+
+Record:
+- User identity.
+- User role.
+- Service environment.
+- Action performed.
+- Target record.
+- Timestamp.
+- Relevant changes.
+
+Track important operations including:
+- Student creation.
+- Student modification.
+- Registration approval.
+- Attendance modification.
+- Permission changes.
+- Preparation review.
+- Absence decisions.
+- Administrative actions.
+
+Logs must be protected against unauthorized modification.
+
+==================================================
+20. REPORT EXPORTS
+==================================================
+
+Support:
+- PDF reports.
+- Excel reports.
+- Printable attendance sheets.
+- Student information reports.
+- Servant reports.
+- Class reports.
+- Monthly attendance reports.
+- Quarterly reports.
+- Annual reports.
+- Reward reports.
+
+Exports must respect the current user's permissions and service environment.
+
+==================================================
+21. SETTINGS AND CONFIGURATION
+==================================================
+
+Create a complete settings module.
+
+Include:
+- Service information.
+- Service logo.
+- Academic years.
+- Classes.
+- Registration fields.
+- Attendance settings.
+- Reward eligibility settings.
+- Notification preferences.
+- Assistant management.
+- Permission management.
+- User management.
+- Application preferences.
+
+The system must support future configuration without major code restructuring.
+
+==================================================
+22. DATABASE DESIGN
+==================================================
+
+Design a normalized and scalable Firestore data model.
+
+Include collections or equivalent structures for:
+
+- users
+- serviceEnvironments
+- registrationRequests
+- students
+- servants
+- assistants
+- classes
+- academicYears
+- attendanceSessions
+- attendanceRecords
+- preparations
+- preparationComments
+- preparationAttachments
+- absenceRequests
+- announcements
+- notifications
+- birthdayNotifications
+- rewards
+- followUps
+- activityLogs
+- customRegistrationFields
+- serviceSettings
+
+Every service-scoped document must include a validated serviceId.
+
+Create appropriate:
+- Document relationships.
+- Composite indexes.
+- Query patterns.
+- Validation rules.
+- Data ownership rules.
+- Timestamps.
+- CreatedBy and UpdatedBy metadata.
+
+Avoid unnecessary data duplication.
+
+Use server-side validation for critical business operations.
+
+Preserve historical records when student or servant accounts are archived.
+
+==================================================
+23. FIREBASE BACKEND AND SECURITY
+==================================================
+
+Use:
+
+Frontend:
+- React.
+- TypeScript.
+- Vite.
+- Tailwind CSS.
+- Lucide React.
+- Recharts.
+
+Backend:
+- Firebase Authentication.
+- Cloud Firestore.
+- Firebase Cloud Functions.
+- Firebase Cloud Messaging.
+- Firebase Storage.
+
+Implement:
+
+- Authentication.
+- Secure account provisioning.
+- Role-based access control.
+- Service-level isolation.
+- Protected API operations.
+- Firestore Security Rules.
+- Storage Security Rules.
+- Backend validation.
+- Secure file handling.
+- Audit logging.
+
+CRITICAL SECURITY RULES:
+
+1. Never trust the frontend role.
+2. Never trust a frontend serviceId.
+3. Never allow users to change their own roles.
+4. Never allow cross-service data access.
+5. Never expose private student data publicly.
+6. Never expose Firebase Admin SDK credentials in frontend code.
+7. Protect all uploaded files.
+8. Validate all critical operations on the server.
+9. Prevent unauthorized access through direct Firestore queries.
+10. Ensure assistant permissions are checked on every protected operation.
+
+Use trusted administrator provisioning for the two main Admin accounts.
+
+Protect information about minors with strict data access policies.
+
+==================================================
+24. APPLICATION NAVIGATION
+==================================================
+
+Create the following complete navigation structure.
+
+ADMIN SIDEBAR:
+
+1. Dashboard.
+2. Students.
+3. Registration Requests.
+4. Servants.
+5. Assistant Management.
+6. Classes.
+7. Weekly Attendance.
+8. Attendance Reports.
+9. Rewards.
+10. Preparations.
+11. Absence Requests.
+12. Birthdays.
+13. Announcements.
+14. Notifications.
+15. Student Follow-up.
+16. Activity Logs.
+17. Reports & Exports.
+18. Settings.
+
+SERVANT SIDEBAR:
+
+1. Dashboard.
+2. Assigned Classes.
+3. Students (according to permissions).
+4. Attendance (according to permissions).
+5. Weekly Preparations.
+6. Absence Requests.
+7. Announcements.
+8. Notifications.
+9. Profile.
+
+STUDENT SIDEBAR:
+
+1. My Dashboard.
+2. My Profile.
+3. My Attendance.
+4. Announcements.
+5. Notifications.
+6. Settings.
+
+Only display authorized navigation items.
+
+==================================================
+25. COMPLETE APPLICATION EXPERIENCE
+==================================================
+
+Implement all required screens:
+
+1. Landing page.
+2. Boys service entry.
+3. Girls service entry.
+4. Boys login.
+5. Girls login.
+6. Password recovery.
+7. Student registration.
+8. Registration pending screen.
+9. Registration result screen.
+10. Admin dashboard.
+11. Assistant dashboard.
+12. Servant dashboard.
+13. Student dashboard.
+14. Students directory.
+15. Student profile.
+16. Student editing.
+17. Registration review.
+18. Servants directory.
+19. Servant profile.
+20. Assistant management.
+21. Permission editor.
+22. Classes management.
+23. Class details.
+24. Attendance management.
+25. Attendance session details.
+26. Attendance reports.
+27. Rewards management.
+28. Preparation submission.
+29. Preparation review.
+30. Preparation history.
+31. Absence management.
+32. Birthday management.
+33. Notifications center.
+34. Announcements management.
+35. Student follow-up.
+36. Activity logs.
+37. Report exports.
+38. Settings.
+39. User profile.
+40. Error and unauthorized screens.
+
+Every page must have functional interactions.
+
+==================================================
+26. AUTOMATION AND BUSINESS LOGIC
+==================================================
+
+Implement reliable backend automation for:
+
+- Age calculation.
+- Registration notifications.
+- Registration status updates.
+- Birthday notifications.
+- Attendance calculations.
+- Monthly reward eligibility.
+- Absence request notifications.
+- Preparation status notifications.
+- Announcement notifications.
+- Scheduled tasks.
+
+Use idempotent operations where appropriate to avoid duplicate records and notifications.
+
+Use server-side timestamps.
+
+Handle errors and retry operations safely.
+
+==================================================
+27. PERFORMANCE AND QUALITY
+==================================================
+
+The application must:
+- Load efficiently.
+- Use pagination for large lists.
+- Optimize database queries.
+- Avoid unnecessary re-rendering.
+- Optimize image uploads.
+- Compress large images where appropriate.
+- Use loading skeletons.
+- Provide clear error messages.
+- Support empty states.
+- Support mobile devices.
+- Avoid unnecessary dependencies.
+
+Use clean and maintainable TypeScript.
+
+Avoid large monolithic components.
+
+Use reusable services, hooks, components, and types.
+
+==================================================
+28. TESTING AND VALIDATION
+==================================================
+
+Implement tests for:
+
+- Authentication.
+- Registration.
+- Role permissions.
+- Service isolation.
+- Student management.
+- Attendance calculations.
+- Monthly reports.
+- Reward eligibility.
+- Birthday automation.
+- Preparation workflows.
+- Absence workflows.
+- Notifications.
+
+Test critical security scenarios:
+
+- Boys Admin cannot access girls data.
+- Girls Admin cannot access boys data.
+- Boys servants cannot access girls records.
+- Girls servants cannot access boys records.
+- Students cannot access other students' profiles.
+- Assistants cannot perform unauthorized actions.
+- Users cannot change their own roles.
+- Users cannot bypass service isolation using direct requests.
+
+==================================================
+29. FINAL EXECUTION REQUIREMENTS
+==================================================
+
+Build the COMPLETE application, including all modules described above.
+
+Do not stop after designing the dashboard.
+
+Do not provide only wireframes.
+
+Do not create static mockups instead of functional modules.
+
+Do not leave buttons without actions.
+
+Do not leave forms without database integration.
+
+Do not use fake statistics as real production information.
+
+Do not leave the backend as TODO comments.
+
+Do not implement only the Boys environment and postpone Girls.
+
+Both environments must work through the same shared architecture.
+
+All features must be available in both environments with appropriate differences where necessary.
+
+Use demo data only in a clearly separated development environment.
+
+Provide:
+- Complete frontend.
+- Complete backend.
+- Database integration.
+- Firebase configuration.
+- Firestore Security Rules.
+- Storage Security Rules.
+- Cloud Functions.
+- Required indexes.
+- Environment variable documentation.
+- Setup instructions.
+- Deployment instructions.
+- Testing instructions.
+
+If a Firebase feature requires a billing plan or external configuration, identify the exact requirement and implement the code ready for configuration. Never pretend an unavailable service is already working.
+
+Before changing an existing project, inspect its current structure and preserve existing functionality.
+
+After implementation, run the available build, type-checking, and tests, and fix errors.
+
+The final application must be a secure, complete, responsive, professional Church Service Management System.
+
+FINAL PRIORITY:
+
+Professional UI/UX + Complete Functionality + Strict Data Isolation + Reliable Automation + Security + Maintainability.
+
+Do not sacrifice functionality for appearance, and do not sacrifice design quality for functionality.
