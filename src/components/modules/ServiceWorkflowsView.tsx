@@ -5,13 +5,18 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Download,
   Edit3,
   ExternalLink,
+  FileText,
   HeartHandshake,
+  Image as ImageIcon,
   Megaphone,
   MessageSquare,
   Plus,
   Search,
+  Trash2,
+  Upload,
   UserCheck,
   UserX,
   X,
@@ -29,22 +34,25 @@ import {
   Textarea,
   useToast,
 } from '../ui/Primitives';
+import { PreparationUploadModal } from '../ui/PreparationUploadModal';
 import {
   decideAbsenceRequest,
+  deletePreparation,
   fetchPreparationComments,
   reviewPreparation,
   saveAnnouncement,
   saveFollowUp,
-  savePreparation,
   submitAbsenceRequest,
   updatePreparationContent,
 } from '../../lib/db';
 import {
   formatArabicDate,
+  formatFileSize,
   formatTimeArabic,
   getCurrentTimeHHMM,
   getTodayISO,
   hasPermission,
+  isSafeAttachmentUrl,
   safeExternalUrl,
 } from '../../lib/helpers';
 import type {
@@ -58,7 +66,7 @@ import type {
   Student,
   UserProfile,
 } from '../../types';
-import { getStudentTerm } from '../../types';
+import { formatDisplayName, getLeaderTitle, getStudentTerm } from '../../types';
 
 export function PreparationsView({
   user,
@@ -81,20 +89,16 @@ export function PreparationsView({
   const [comments, setComments] = useState<PreparationComment[]>([]);
   const [feedback, setFeedback] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
-  const [form, setForm] = useState({
-    title: '',
-    classId: classes[0]?.id || '',
-    serviceDate: getTodayISO(),
-    content: '',
-    notes: '',
-    attachmentUrl: '',
-    attachmentName: '',
-  });
+  const [statusFilter, setStatusFilter] = useState<'all' | 'mine' | Preparation['status']>('all');
+  const [confirmDelete, setConfirmDelete] = useState<Preparation | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Strict workflow rule: Admin ONLY reviews/accepts/edits servant-submitted preparations — Admin NEVER uploads new ones!
   const isAdmin = user.role === 'admin';
   const canUpload = !isAdmin && (user.role === 'servant' || hasPermission(user, 'manage_preparations'));
   const canReview = isAdmin || hasPermission(user, 'review_preparations');
+  const leaderTitle = getLeaderTitle(serviceId);
+  const adminTitle = serviceId === 'boys' ? 'باصون أمين الخدمة' : 'تاسوني أمينة الخدمة';
   const classMap = new Map(classes.map((c) => [c.id, c.nameAr]));
 
   useEffect(() => {
@@ -111,48 +115,13 @@ export function PreparationsView({
     }
   }, [reviewing]);
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const safeUrl = safeExternalUrl(form.attachmentUrl);
-      await savePreparation(
-        {
-          serviceId,
-          servantUid: user.uid,
-          servantName: user.displayName,
-          classId: form.classId || 'general',
-          title: form.title,
-          serviceDate: form.serviceDate,
-          content: form.content,
-          notes: form.notes,
-          attachments: safeUrl
-            ? [
-                {
-                  name: form.attachmentName || 'مرفق التحضير',
-                  url: safeUrl,
-                  type: safeUrl.toLowerCase().endsWith('.pdf') ? 'pdf' : 'file',
-                },
-              ]
-            : [],
-        },
-        user
-      );
-      showToast('تم إرسال التحضير إلى أمين الخدمة للمراجعة');
-      setModalOpen(false);
-      setForm({
-        title: '',
-        classId: classes[0]?.id || '',
-        serviceDate: getTodayISO(),
-        content: '',
-        notes: '',
-        attachmentUrl: '',
-        attachmentName: '',
-      });
-      await onRefresh();
-    } catch {
-      showToast('تعذر إرسال التحضير', 'error');
-    }
-  };
+  const filteredPreparations = useMemo(() => {
+    return preparations.filter((p) => {
+      if (statusFilter === 'all') return true;
+      if (statusFilter === 'mine') return p.servantUid === user.uid;
+      return p.status === statusFilter;
+    });
+  }, [preparations, statusFilter, user.uid]);
 
   const handleReview = async (status: Preparation['status']) => {
     if (!reviewing) return;
@@ -191,101 +160,199 @@ export function PreparationsView({
     }
   };
 
+  const handleDeleteConfirm = async () => {
+    if (!confirmDelete) return;
+    setDeleting(true);
+    try {
+      await deletePreparation(confirmDelete, user);
+      showToast('تم حذف التحضير');
+      if (reviewing?.id === confirmDelete.id) setReviewing(null);
+      setConfirmDelete(null);
+      await onRefresh();
+    } catch {
+      showToast('تعذر حذف التحضير', 'error');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const renderAttachmentLink = (att: Preparation['attachments'][number], idx: number) => {
+    const href = isSafeAttachmentUrl(att.url);
+    if (!href) return null;
+    const isDataUrl = href.startsWith('data:');
+    return (
+      <a
+        key={`${att.name}-${idx}`}
+        href={href}
+        download={isDataUrl ? att.name : undefined}
+        target={isDataUrl ? undefined : '_blank'}
+        rel={isDataUrl ? undefined : 'noopener noreferrer'}
+        className="inline-flex items-center gap-2 rounded-xl bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] px-3 py-1.5 text-xs text-[var(--text-primary)] transition-all duration-200 max-w-full"
+      >
+        {att.type === 'pdf' ? (
+          <FileText className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+        ) : att.type === 'image' ? (
+          <ImageIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+        ) : (
+          <ExternalLink className="w-3.5 h-3.5 text-[var(--accent-text)] shrink-0" />
+        )}
+        <span className="truncate max-w-[180px]">{att.name}</span>
+        {att.sizeBytes ? (
+          <span className="text-[10px] text-[var(--text-muted)] shrink-0">
+            ({formatFileSize(att.sizeBytes)})
+          </span>
+        ) : null}
+        {isDataUrl ? (
+          <Download className="w-3 h-3 text-[var(--accent-text)] shrink-0" />
+        ) : (
+          <ExternalLink className="w-3 h-3 text-[var(--accent-text)] shrink-0" />
+        )}
+      </a>
+    );
+  };
+
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="التحضيرات الأسبوعية"
+        title="التحضير وملفات PDF"
         subtitle={
           isAdmin
-            ? 'هنا تصلك التحضيرات المرفوعة من الخدام فقط — يمكنك المتابعة أو القبول أو التعديل عليها'
-            : 'ارفع تحضيرك الأسبوعي ليظهر عند أمين الخدمة للمراجعة والاعتماد'
+            ? `هنا تصلك التحضيرات وملفات PDF المرفوعة من ${serviceId === 'boys' ? 'الخدام (باصون)' : 'الخادمات (تاسوني)'} فقط — يمكنك المتابعة أو القبول أو التعديل عليها`
+            : `ارفع تحضيرك الأسبوعي وأرفق ملفات PDF أو صور الدرس لتصل فوراً إلى ${adminTitle}`
         }
         action={
           canUpload ? (
             <Button onClick={() => setModalOpen(true)}>
-              <Plus className="w-4 h-4" />
-              <span>رفع تحضير جديد</span>
+              <Upload className="w-4 h-4" />
+              <span>رفع تحضير / PDF جديد</span>
             </Button>
           ) : undefined
         }
       />
 
-      {preparations.length === 0 ? (
+      {/* Filter Bar */}
+      {preparations.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { id: 'all', label: `الكل (${preparations.length})` },
+              ...(canUpload
+                ? [
+                    {
+                      id: 'mine',
+                      label: `تحضيراتي (${preparations.filter((p) => p.servantUid === user.uid).length})`,
+                    },
+                  ]
+                : []),
+              {
+                id: 'submitted',
+                label: `بانتظار المراجعة (${preparations.filter((p) => p.status === 'submitted' || p.status === 'under_review').length})`,
+              },
+              {
+                id: 'approved',
+                label: `معتمد (${preparations.filter((p) => p.status === 'approved').length})`,
+              },
+              {
+                id: 'requires_changes',
+                label: `يحتاج تعديل (${preparations.filter((p) => p.status === 'requires_changes').length})`,
+              },
+            ] as Array<{ id: 'all' | 'mine' | Preparation['status']; label: string }>
+          ).map((f) => {
+            const active = statusFilter === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setStatusFilter(f.id)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all duration-200 cursor-pointer hover:-translate-y-0.5 ${
+                  active
+                    ? 'bg-[var(--accent)] border-transparent text-white shadow-[0_6px_18px_var(--accent-glow)]'
+                    : 'bg-[var(--surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+                }`}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {filteredPreparations.length === 0 ? (
         <EmptyState
           icon={<BookOpen className="w-6 h-6" />}
-          title="لا توجد تحضيرات مرفوعة بعد"
+          title={preparations.length === 0 ? 'لا توجد تحضيرات مرفوعة بعد' : 'لا توجد تحضيرات مطابقة للفلتر'}
           description={
             isAdmin
-              ? 'بمجرد أن يرفع أي خادم تحضير الدرس، سيظهر لك هنا لتقبله أو تعدّله.'
-              : 'ارفع أول تحضير أسبوعي ليصل فوراً إلى أمين الخدمة للمراجعة.'
+              ? `بمجرد أن يرفع أي ${leaderTitle} تحضير الدرس أو ملف PDF، سيظهر لك هنا لتقبله أو تعدّله.`
+              : `ارفع أول تحضير أسبوعي وأرفق ملف PDF ليصل فوراً إلى ${adminTitle} للمراجعة.`
           }
           action={
-            canUpload ? (
-              <Button onClick={() => setModalOpen(true)}>رفع أول تحضير</Button>
+            canUpload && preparations.length === 0 ? (
+              <Button onClick={() => setModalOpen(true)}>
+                <Upload className="w-4 h-4" />
+                <span>رفع أول تحضير / PDF</span>
+              </Button>
             ) : undefined
           }
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {preparations.map((p) => (
-            <div key={p.id} className="surface-card rounded-2xl p-5 flex flex-col gap-3">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-bold text-base">{p.title}</h3>
-                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                    {p.servantName} · {classMap.get(p.classId) || 'فصل عام'} · {p.serviceDate}
-                  </p>
+          {filteredPreparations.map((p) => {
+            const canDeletePrep = isAdmin || (p.servantUid === user.uid && p.status === 'submitted');
+            return (
+              <div key={p.id} className="surface-card rounded-2xl p-5 flex flex-col gap-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-base truncate">{p.title}</h3>
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                      {formatDisplayName(p.servantName, 'servant', serviceId)} · {classMap.get(p.classId) || 'فصل عام'} · {p.serviceDate}
+                    </p>
+                  </div>
+                  <StatusText status={p.status} />
                 </div>
-                <StatusText status={p.status} />
+                <p className="text-sm text-[var(--text-secondary)] line-clamp-2">{p.content}</p>
+                {p.attachments && p.attachments.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {p.attachments.map((att, idx) => renderAttachmentLink(att, idx))}
+                  </div>
+                )}
+                <div className="pt-2 mt-auto flex items-center justify-between gap-2 border-t border-[var(--border-subtle)]">
+                  <span className="text-xs text-[var(--text-muted)]">
+                    المرفقات: {p.attachments?.length || 0} · نسخة {p.version || 1}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {canDeletePrep && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelete(p)}
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/12 transition-all duration-200 cursor-pointer"
+                        title="حذف التحضير"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                    <Button size="sm" variant="secondary" onClick={() => setReviewing(p)}>
+                      {canReview ? <Edit3 className="w-3.5 h-3.5" /> : <MessageSquare className="w-3.5 h-3.5" />}
+                      <span>{canReview ? 'متابعة / قبول / تعديل' : 'التفاصيل'}</span>
+                    </Button>
+                  </div>
+                </div>
               </div>
-              <p className="text-sm text-[var(--text-secondary)] line-clamp-2">{p.content}</p>
-              <div className="pt-2 mt-auto flex items-center justify-between border-t border-[var(--border-subtle)]">
-                <span className="text-xs text-[var(--text-muted)]">
-                  المرفقات: {p.attachments?.length || 0} · نسخة {p.version || 1}
-                </span>
-                <Button size="sm" variant="secondary" onClick={() => setReviewing(p)}>
-                  {canReview ? <Edit3 className="w-3.5 h-3.5" /> : <MessageSquare className="w-3.5 h-3.5" />}
-                  <span>{canReview ? 'متابعة / قبول / تعديل' : 'التفاصيل'}</span>
-                </Button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
       {/* Upload Modal (Servants Only) */}
       {canUpload && (
-        <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="تقديم تحضير أسبوعي لأمين الخدمة">
-          <form onSubmit={handleCreate} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="عنوان الدرس" required>
-                <Input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-              </Field>
-              <Field label="تاريخ الخدمة" required>
-                <Input type="date" required value={form.serviceDate} onChange={(e) => setForm({ ...form, serviceDate: e.target.value })} />
-              </Field>
-              <Field label="الفصل">
-                <Select value={form.classId} onChange={(e) => setForm({ ...form, classId: e.target.value })}>
-                  <option value="general">عام</option>
-                  {classes.map((c) => <option key={c.id} value={c.id}>{c.nameAr}</option>)}
-                </Select>
-              </Field>
-              <Field label="رابط ملف PDF أو صورة (اختياري)">
-                <Input value={form.attachmentUrl} onChange={(e) => setForm({ ...form, attachmentUrl: e.target.value })} placeholder="https://..." dir="ltr" className="text-right" />
-              </Field>
-            </div>
-            <Field label="محتوى التحضير والأفكار الرئيسية" required>
-              <Textarea required rows={5} value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} />
-            </Field>
-            <Field label="ملاحظات إضافية">
-              <Input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-            </Field>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>إلغاء</Button>
-              <Button type="submit">إرسال التحضير لأمين الخدمة</Button>
-            </div>
-          </form>
-        </Modal>
+        <PreparationUploadModal
+          open={modalOpen}
+          onClose={() => setModalOpen(false)}
+          user={user}
+          serviceId={serviceId}
+          classes={classes}
+          onSubmitted={onRefresh}
+        />
       )}
 
       {/* Review / Accept / Edit Modal */}
@@ -293,7 +360,7 @@ export function PreparationsView({
         {reviewing && (
           <div className="space-y-4">
             <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-              <span>إعداد: {reviewing.servantName} · {reviewing.serviceDate}</span>
+              <span>إعداد: {formatDisplayName(reviewing.servantName, 'servant', serviceId)} · {reviewing.serviceDate}</span>
               <StatusText status={reviewing.status} />
             </div>
 
@@ -348,22 +415,21 @@ export function PreparationsView({
             )}
 
             {reviewing.attachments?.length > 0 && (
-              <div className="space-y-1">
-                {reviewing.attachments.map((att, i) => {
-                  const href = safeExternalUrl(att.url);
-                  return href ? (
-                    <a
-                      key={i}
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 text-xs text-[var(--accent-text)] hover:underline"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>{att.name}</span>
-                    </a>
-                  ) : null;
-                })}
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold text-[var(--text-secondary)]">الملفات والمرفقات (PDF / صور / روابط)</h4>
+                <div className="flex flex-wrap gap-2">
+                  {reviewing.attachments.map((att, i) => renderAttachmentLink(att, i))}
+                </div>
+                {reviewing.attachments
+                  .filter((att) => att.type === 'image' && isSafeAttachmentUrl(att.url))
+                  .map((att, i) => (
+                    <img
+                      key={`img-${i}`}
+                      src={isSafeAttachmentUrl(att.url) || ''}
+                      alt={att.name}
+                      className="rounded-xl border border-[var(--border-subtle)] max-h-64 object-contain bg-black/20"
+                    />
+                  ))}
               </div>
             )}
 
@@ -372,7 +438,7 @@ export function PreparationsView({
                 <h4 className="text-xs font-bold text-[var(--text-secondary)]">سجل التعليقات والمراجعة</h4>
                 {comments.map((c) => (
                   <div key={c.id} className="surface-elevated rounded-lg p-2.5 text-xs">
-                    <span className="font-semibold">{c.authorName}: </span>
+                    <span className="font-semibold">{formatDisplayName(c.authorName, c.authorRole, serviceId)}: </span>
                     <span className="text-[var(--text-secondary)]">{c.message}</span>
                   </div>
                 ))}
@@ -381,7 +447,7 @@ export function PreparationsView({
 
             {canReview && !editMode && (
               <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
-                <Field label="تعليق / ملاحظات أمين الخدمة للخادم">
+                <Field label={`تعليق / ملاحظات ${adminTitle}`}>
                   <Textarea value={feedback} onChange={(e) => setFeedback(e.target.value)} />
                 </Field>
                 <div className="flex flex-wrap justify-between gap-2">
@@ -401,6 +467,30 @@ export function PreparationsView({
                 </div>
               </div>
             )}
+          </div>
+        )}
+      </Modal>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        open={Boolean(confirmDelete)}
+        onClose={() => !deleting && setConfirmDelete(null)}
+        title="تأكيد حذف التحضير"
+      >
+        {confirmDelete && (
+          <div className="space-y-4">
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+              هل أنت متأكد من حذف تحضير <strong className="text-[var(--text-primary)]">{confirmDelete.title}</strong> نهائياً؟
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" disabled={deleting} onClick={() => setConfirmDelete(null)}>
+                إلغاء
+              </Button>
+              <Button variant="danger" disabled={deleting} onClick={handleDeleteConfirm}>
+                <Trash2 className="w-4 h-4" />
+                <span>{deleting ? 'جاري الحذف...' : 'تأكيد الحذف'}</span>
+              </Button>
+            </div>
           </div>
         )}
       </Modal>

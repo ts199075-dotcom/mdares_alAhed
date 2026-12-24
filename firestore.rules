@@ -15,13 +15,13 @@ service cloud.firestore {
     }
 
     function isOwnerEmail() {
-      return isVerified() && request.auth.token.email == 'ts199075@gmail.com';
+      return isVerified() && request.auth.token.email.lower() == 'ts199075@gmail.com';
     }
 
     function isAssignedAdminEmail(svc) {
       return isSignedIn() && (
-        (svc == 'boys' && request.auth.token.email == 'romany@gmail.com') ||
-        (svc == 'girls' && request.auth.token.email == 'catrin@gmail.com')
+        (svc == 'boys' && request.auth.token.email.lower() == 'romany@gmail.com') ||
+        (svc == 'girls' && request.auth.token.email.lower() == 'catrin@gmail.com')
       );
     }
 
@@ -85,6 +85,7 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (
         request.auth.uid == userId ||
+        resource == null ||
         isOwnerEmail() ||
         isServiceAdmin(existing().serviceId)
       );
@@ -115,7 +116,7 @@ service cloud.firestore {
     }
 
     match /serviceSettings/{serviceId} {
-      allow get: if isValidServiceId(serviceId) && isSameService(serviceId);
+      allow get: if isValidServiceId(serviceId) && (resource == null || isSameService(serviceId));
       allow create, update: if isValidServiceId(serviceId) &&
         hasValidBaseServiceWrite(incoming()) &&
         incoming().serviceId == serviceId &&
@@ -166,11 +167,10 @@ service cloud.firestore {
         hasAssistantPerm(incoming().serviceId, 'add_students');
       allow update: if isSignedIn() && isValidId(studentId) &&
         incoming().serviceId == existing().serviceId &&
-        (hasAssistantPerm(incoming().serviceId, 'edit_students') ||
-         hasAssistantPerm(incoming().serviceId, 'archive_students') ||
+        (isServiceStaff(existing().serviceId) ||
          (existing().userId == request.auth.uid &&
           incoming().diff(existing()).affectedKeys().hasOnly(['photoUrl', 'updatedAt'])));
-      allow delete: if isServiceAdmin(existing().serviceId);
+      allow delete: if isSignedIn() && isValidId(studentId) && isServiceStaff(existing().serviceId);
     }
 
     // Servants directory
@@ -201,7 +201,8 @@ service cloud.firestore {
 
     // Classes & Academic Years
     match /classes/{classId} {
-      allow get, list: if isSignedIn() && isSameService(existing().serviceId);
+      allow get: if isSignedIn() && (resource == null || isSameService(existing().serviceId));
+      allow list: if isSignedIn() && isSameService(existing().serviceId);
       allow create: if isSignedIn() && isValidId(classId) &&
         hasValidBaseServiceWrite(incoming()) &&
         hasAssistantPerm(incoming().serviceId, 'manage_classes');
@@ -224,7 +225,8 @@ service cloud.firestore {
 
     // Attendance sessions & records
     match /attendanceSessions/{sessionId} {
-      allow get, list: if isSignedIn() && isSameService(existing().serviceId);
+      allow get: if isSignedIn() && (resource == null || isSameService(existing().serviceId));
+      allow list: if isSignedIn() && isSameService(existing().serviceId);
       allow create, update: if isSignedIn() && isValidId(sessionId) &&
         hasValidBaseServiceWrite(incoming()) &&
         (hasAssistantPerm(incoming().serviceId, 'manage_attendance') ||
@@ -253,7 +255,11 @@ service cloud.firestore {
         incoming().serviceId == existing().serviceId &&
         (hasAssistantPerm(existing().serviceId, 'review_preparations') ||
          (existing().servantUid == request.auth.uid && isSameService(existing().serviceId)));
-      allow delete: if isServiceAdmin(existing().serviceId);
+      allow delete: if isServiceAdmin(existing().serviceId) || (
+        existing().servantUid == request.auth.uid &&
+        isSameService(existing().serviceId) &&
+        existing().status == 'submitted'
+      );
 
       match /comments/{commentId} {
         allow get, list: if isSignedIn() && isServiceStaff(get(/databases/$(database)/documents/preparations/$(prepId)).data.serviceId);
@@ -304,7 +310,8 @@ service cloud.firestore {
 
     // Birthday Notification Log (idempotent)
     match /birthdayNotifications/{notifId} {
-      allow get, list: if isSignedIn() && isServiceStaff(existing().serviceId);
+      allow get: if isSignedIn() && (resource == null || isServiceStaff(existing().serviceId));
+      allow list: if isSignedIn() && isServiceStaff(existing().serviceId);
       allow create: if isSignedIn() && isValidId(notifId) &&
         hasValidBaseServiceWrite(incoming()) &&
         isServiceStaff(incoming().serviceId);

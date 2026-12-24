@@ -48,21 +48,49 @@ export const ALL_PERMISSIONS: { key: PermissionKey; labelAr: string; group: stri
 ];
 
 export const ROLE_LABELS_AR: Record<UserRole, string> = {
-  admin: 'أمين الخدمة',
-  assistant: 'أمين مساعد',
-  servant: 'خادم',
+  admin: 'باصون · أمين الخدمة',
+  assistant: 'باصون · أمين مساعد',
+  servant: 'باصون · خادم',
   student: 'مخدوم',
 };
 
 export const ROLE_LABELS_GIRLS_AR: Record<UserRole, string> = {
-  admin: 'أمينة الخدمة',
-  assistant: 'أمينة مساعدة',
-  servant: 'خادمة',
+  admin: 'تاسوني · أمينة الخدمة',
+  assistant: 'تاسوني · أمينة مساعدة',
+  servant: 'تاسوني · خادمة',
   student: 'مخدومة',
 };
 
 export function getRoleLabel(role: UserRole, serviceId: ServiceId): string {
   return serviceId === 'girls' ? ROLE_LABELS_GIRLS_AR[role] : ROLE_LABELS_AR[role];
+}
+
+export function getLeaderTitle(serviceId: ServiceId): string {
+  return serviceId === 'girls' ? 'تاسوني' : 'باصون';
+}
+
+export function formatDisplayName(
+  name: string,
+  role: UserRole,
+  serviceId: ServiceId
+): string {
+  const raw = (name || '').trim();
+  if (role === 'student') return raw;
+  const cleaned = raw
+    .replace(/^(أ\.|أستاذة|أستاذ|م\.|د\.)\s*/u, '')
+    .trim();
+  if (!cleaned) return getLeaderTitle(serviceId);
+  if (cleaned.startsWith('باصون') || cleaned.startsWith('تاسوني')) {
+    // Normalize if legacy title doesn't match service
+    if (serviceId === 'girls' && cleaned.startsWith('باصون')) {
+      return cleaned.replace(/^باصون\s*/u, 'تاسوني ');
+    }
+    if (serviceId === 'boys' && cleaned.startsWith('تاسوني')) {
+      return cleaned.replace(/^تاسوني\s*/u, 'باصون ');
+    }
+    return cleaned;
+  }
+  return `${getLeaderTitle(serviceId)} ${cleaned}`;
 }
 
 export function getServiceLabel(serviceId: ServiceId): string {
@@ -75,8 +103,8 @@ export function getStudentTerm(serviceId: ServiceId, plural = false): string {
 }
 
 export function getServantTerm(serviceId: ServiceId, plural = false): string {
-  if (plural) return serviceId === 'boys' ? 'الخدام' : 'الخادمات';
-  return serviceId === 'boys' ? 'الخادم' : 'الخادمة';
+  if (plural) return serviceId === 'boys' ? 'الخدام (باصون)' : 'الخادمات (تاسوني)';
+  return serviceId === 'boys' ? 'باصون' : 'تاسوني';
 }
 
 export interface UserProfile {
@@ -238,6 +266,7 @@ export interface AttendanceSession {
   lessonTitle?: string;
   lessonSummary?: string;
   photos?: string[];
+  attachments?: PreparationAttachment[];
   academicYear?: string;
   notes?: string;
   createdBy: string;
@@ -265,6 +294,7 @@ export interface PreparationAttachment {
   name: string;
   url: string;
   type: 'pdf' | 'image' | 'file';
+  sizeBytes?: number;
 }
 
 export interface Preparation {

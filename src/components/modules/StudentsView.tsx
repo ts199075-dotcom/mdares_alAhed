@@ -5,6 +5,7 @@ import {
   Eye,
   Plus,
   Search,
+  Trash2,
   UserCheck,
   Users,
 } from 'lucide-react';
@@ -23,7 +24,7 @@ import {
 } from '../ui/Primitives';
 import { PhotoUploader } from '../ui/PhotoUploader';
 import { calculateAge, formatArabicDate, getHobbiesByService, hasPermission } from '../../lib/helpers';
-import { saveStudent, updateStudentStatus } from '../../lib/db';
+import { deleteStudent, saveStudent, updateStudentStatus } from '../../lib/db';
 import type {
   AttendanceRecord,
   CustomRegistrationField,
@@ -70,6 +71,8 @@ export function StudentsView({
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Student | null>(null);
   const [viewing, setViewing] = useState<Student | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<Student | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [selectedHobbies, setSelectedHobbies] = useState<string[]>([]);
   const [extraHobbies, setExtraHobbies] = useState('');
@@ -217,9 +220,27 @@ export function StudentsView({
     }
   };
 
+  const handleDeleteConfirm = async () => {
+    if (!confirmDelete) return;
+    setDeleting(true);
+    try {
+      await deleteStudent(confirmDelete, user);
+      showToast(`تم حذف سجل ${confirmDelete.fullNameAr} نهائياً`);
+      if (viewing?.id === confirmDelete.id) setViewing(null);
+      setConfirmDelete(null);
+      await onRefresh();
+    } catch {
+      showToast('تعذر حذف السجل، تأكد من الصلاحيات وحاول مرة أخرى', 'error');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const isStaff = user.role === 'admin' || user.role === 'assistant' || user.role === 'servant';
   const canAdd = hasPermission(user, 'add_students');
-  const canEdit = hasPermission(user, 'edit_students');
-  const canArchive = hasPermission(user, 'archive_students');
+  const canEdit = isStaff;
+  const canArchive = isStaff;
+  const canDelete = isStaff;
 
   return (
     <div className="space-y-6">
@@ -345,7 +366,7 @@ export function StudentsView({
                               onClick={() =>
                                 handleStatusChange(s, s.status === 'archived' ? 'active' : 'archived')
                               }
-                              className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:text-amber-400 hover:bg-[var(--surface-elevated)] cursor-pointer"
+                              className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:text-amber-400 hover:bg-[var(--surface-elevated)] transition-all duration-200 cursor-pointer"
                               title={s.status === 'archived' ? 'إعادة تفعيل' : 'أرشفة'}
                             >
                               {s.status === 'archived' ? (
@@ -353,6 +374,15 @@ export function StudentsView({
                               ) : (
                                 <Archive className="w-4 h-4" />
                               )}
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              onClick={() => setConfirmDelete(s)}
+                              className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:text-rose-400 hover:bg-rose-500/12 transition-all duration-200 cursor-pointer"
+                              title="حذف نهائي"
+                            >
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           )}
                         </div>
@@ -646,9 +676,92 @@ export function StudentsView({
                   </div>
                 </div>
               )}
+
+              {(canEdit || canDelete) && (
+                <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-[var(--border-subtle)]">
+                  {canEdit && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        const target = viewing;
+                        setViewing(null);
+                        openEdit(target);
+                      }}
+                    >
+                      <Edit3 className="w-4 h-4" />
+                      <span>تعديل البيانات</span>
+                    </Button>
+                  )}
+                  {canDelete && (
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() => setConfirmDelete(viewing)}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>حذف {getStudentTerm(serviceId)}</span>
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
           );
         })()}
+      </Modal>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        open={Boolean(confirmDelete)}
+        onClose={() => !deleting && setConfirmDelete(null)}
+        title={`تأكيد حذف ${getStudentTerm(serviceId)}`}
+      >
+        {confirmDelete && (
+          <div className="space-y-5">
+            <div className="rounded-2xl bg-rose-500/10 border border-rose-500/30 p-4 text-sm leading-relaxed">
+              هل أنت متأكد من حذف{' '}
+              <strong className="text-rose-200">{confirmDelete.fullNameAr}</strong>{' '}
+              نهائياً من {serviceId === 'boys' ? 'خدمة الأولاد' : 'خدمة البنات'}؟
+              <p className="text-xs text-[var(--text-secondary)] mt-1.5">
+                لا يمكن التراجع عن هذا الإجراء بعد التأكيد. إذا كنت تريد إخفاء السجل مؤقتاً فقط، يمكنك اختيار الأرشفة بدلاً من الحذف.
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={deleting}
+                onClick={() => setConfirmDelete(null)}
+              >
+                إلغاء
+              </Button>
+              {canArchive && confirmDelete.status !== 'archived' && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={deleting}
+                  onClick={async () => {
+                    const target = confirmDelete;
+                    setConfirmDelete(null);
+                    await handleStatusChange(target, 'archived');
+                  }}
+                >
+                  <Archive className="w-4 h-4" />
+                  <span>أرشفة بدلاً من الحذف</span>
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="danger"
+                disabled={deleting}
+                onClick={handleDeleteConfirm}
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{deleting ? 'جاري الحذف...' : 'تأكيد الحذف النهائي'}</span>
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

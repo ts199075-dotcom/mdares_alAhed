@@ -50,7 +50,7 @@ import type {
   Student,
   UserProfile,
 } from '../../types';
-import { getRoleLabel, getServiceLabel } from '../../types';
+import { formatDisplayName, getRoleLabel, getServiceLabel } from '../../types';
 
 export function NotificationsView({
   notifications,
@@ -634,7 +634,10 @@ export function ProfileView({
         <div className="flex items-center gap-4">
           <Avatar name={user.displayName} src={user.photoUrl} size="xl" />
           <div>
-            <h3 className="text-xl font-bold">{studentRecord?.fullNameAr || servantRecord?.fullNameAr || user.displayName}</h3>
+            <h3 className="text-xl font-bold">
+              {studentRecord?.fullNameAr ||
+                formatDisplayName(servantRecord?.fullNameAr || user.displayName, user.role, serviceId)}
+            </h3>
             <p className="text-sm text-[var(--accent-text)]">{getRoleLabel(user.role, serviceId)} · {getServiceLabel(serviceId)}</p>
           </div>
         </div>

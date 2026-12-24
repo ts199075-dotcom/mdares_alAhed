@@ -22,18 +22,18 @@ export function Button({
   };
   const variants = {
     primary:
-      'bg-[var(--accent)] hover:brightness-110 text-white border border-transparent shadow-sm',
+      'bg-[var(--accent)] hover:brightness-110 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_var(--accent-glow)] text-white border border-white/10 shadow-sm active:translate-y-0 active:scale-[0.98]',
     secondary:
-      'bg-[var(--surface-elevated)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--border-subtle)]',
+      'bg-[var(--surface-elevated)] hover:bg-[var(--surface-hover)] hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-[0_8px_20px_var(--accent-glow)] text-[var(--text-primary)] border border-[var(--border-subtle)] active:translate-y-0 active:scale-[0.98]',
     ghost:
-      'bg-transparent hover:bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent',
+      'bg-transparent hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)] hover:-translate-y-0.5 text-[var(--text-secondary)] border border-transparent hover:border-[var(--border-subtle)] active:translate-y-0 active:scale-[0.98]',
     danger:
-      'bg-rose-600/90 hover:bg-rose-500 text-white border border-transparent',
+      'bg-rose-600/90 hover:bg-rose-500 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(244,63,94,0.35)] text-white border border-rose-400/20 active:translate-y-0 active:scale-[0.98]',
   };
   return (
     <button
       {...props}
-      className={`inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 ${sizes[size]} ${variants[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none disabled:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 ${sizes[size]} ${variants[variant]} ${className}`}
     >
       {children}
     </button>

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { ShieldAlert, UserPlus, LogOut } from 'lucide-react';
+import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { ShieldAlert, UserPlus, LogOut, RefreshCw } from 'lucide-react';
 import { auth, db, getAssignedAdminName, getAssignedAdminService } from './lib/firebase';
 import {
   DEFAULT_SERVICE_CLASSES,
@@ -92,10 +92,12 @@ function ChurchApp() {
   const [entryMode, setEntryMode] = useState<EntryMode>('login');
   const [selectedService, setSelectedService] = useState<ServiceId>('boys');
   const [activeSection, setActiveSection] = useState<NavSectionId>('dashboard');
+  const [attendanceInitialDate, setAttendanceInitialDate] = useState<string | null>(null);
   const [authError, setAuthError] = useState('');
 
   const [bundle, setBundle] = useState<DashboardBundle | null>(null);
   const [dataLoading, setDataLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const seededServicesRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -115,7 +117,38 @@ function ChurchApp() {
         const snap = await getDoc(ref);
         const assignedAdminSvc = getAssignedAdminService(u.email);
         if (snap.exists()) {
-          const data = snap.data() as UserProfile;
+          let data = snap.data() as UserProfile;
+          // Ensure assigned admins are always active, locked to their exact service, and use باصون / تاسوني title
+          if (assignedAdminSvc) {
+            const expectedName = getAssignedAdminName(u.email);
+            const hasLegacyName =
+              !data.displayName ||
+              data.displayName.startsWith('أ.') ||
+              data.displayName.startsWith('أستاذ') ||
+              data.displayName === 'أمين الخدمة' ||
+              data.displayName === 'أمينة الخدمة';
+            const nextName = hasLegacyName ? expectedName : data.displayName;
+            if (
+              data.serviceId !== assignedAdminSvc ||
+              data.role !== 'admin' ||
+              data.status !== 'active' ||
+              data.displayName !== nextName
+            ) {
+              const patch = {
+                serviceId: assignedAdminSvc,
+                role: 'admin' as const,
+                status: 'active' as const,
+                displayName: nextName,
+                updatedAt: nowIso(),
+              };
+              data = { ...data, ...patch };
+              try {
+                await updateDoc(ref, patch);
+              } catch {
+                // ignore if offline; local state still has updated profile
+              }
+            }
+          }
           setUserProfile(data);
           // Lock normal users strictly to their trusted serviceId from Firestore
           if (!isOwnerEmail(u.email, u.emailVerified)) {
@@ -174,13 +207,16 @@ function ChurchApp() {
   const loadData = useCallback(async () => {
     if (!userProfile || userProfile.status !== 'active') return;
     setDataLoading(true);
+    setLoadError('');
     try {
-      let next = await fetchServiceDashboardBundle(effectiveServiceId, userProfile);
+      const next = await fetchServiceDashboardBundle(effectiveServiceId, userProfile);
+      setBundle(next);
       // Automatically ensure the 6 standard middle & high classes exist for both Boys & Girls
       if (
         userProfile.role === 'admin' &&
         !seededServicesRef.current.has(effectiveServiceId)
       ) {
+        seededServicesRef.current.add(effectiveServiceId);
         const missingAnyDefault = DEFAULT_SERVICE_CLASSES.some((def) => {
           const defId = getDefaultClassId(effectiveServiceId, def.key);
           return !next.classes.some(
@@ -190,17 +226,21 @@ function ChurchApp() {
               c.grade.trim() === def.grade
           );
         });
-        seededServicesRef.current.add(effectiveServiceId);
         if (missingAnyDefault) {
-          const added = await ensureDefaultClasses(effectiveServiceId, userProfile, next.classes);
-          if (added > 0) {
-            next = await fetchServiceDashboardBundle(effectiveServiceId, userProfile);
+          try {
+            const added = await ensureDefaultClasses(effectiveServiceId, userProfile, next.classes);
+            if (added > 0) {
+              const refreshed = await fetchServiceDashboardBundle(effectiveServiceId, userProfile);
+              setBundle(refreshed);
+            }
+          } catch (seedErr) {
+            console.warn('Default classes seed skipped:', seedErr);
           }
         }
       }
-      setBundle(next);
     } catch (err) {
       console.error('Dashboard load error:', err);
+      setLoadError('تعذر تحميل بيانات الخدمة حالياً، تأكد من الاتصال وأعد المحاولة.');
     } finally {
       setDataLoading(false);
     }
@@ -326,7 +366,19 @@ function ChurchApp() {
     >
       {dataLoading && !bundle ? (
         <LoadingSkeleton rows={6} />
-      ) : bundle ? (
+      ) : !bundle ? (
+        <div className="surface-card rounded-2xl p-8 max-w-md mx-auto text-center space-y-4 mt-10">
+          <ShieldAlert className="w-10 h-10 mx-auto text-amber-400" />
+          <h2 className="text-lg font-bold">تعذر عرض البيانات</h2>
+          <p className="text-sm text-[var(--text-secondary)]">
+            {loadError || 'حدثت مشكلة أثناء تحميل بيانات الخدمة.'}
+          </p>
+          <Button onClick={() => void loadData()}>
+            <RefreshCw className="w-4 h-4" />
+            <span>إعادة المحاولة</span>
+          </Button>
+        </div>
+      ) : (
         <>
           {activeSection === 'dashboard' && (
             <DashboardView
@@ -334,6 +386,7 @@ function ChurchApp() {
               serviceId={effectiveServiceId}
               students={bundle.students}
               servants={bundle.servants}
+              classes={bundle.classes}
               sessions={bundle.attendanceSessions}
               records={bundle.attendanceRecords}
               registrations={bundle.registrations}
@@ -342,6 +395,7 @@ function ChurchApp() {
               announcements={bundle.announcements}
               settings={bundle.settings}
               onNavigate={setActiveSection}
+              onRefresh={loadData}
             />
           )}
           {activeSection === 'our_service' && userProfile.role !== 'student' && (
@@ -355,7 +409,10 @@ function ChurchApp() {
               records={bundle.attendanceRecords}
               preparations={bundle.preparations}
               followUps={bundle.followUps}
-              onOpenAttendanceDate={() => setActiveSection('attendance')}
+              onOpenAttendanceDate={(date) => {
+                if (date) setAttendanceInitialDate(date);
+                setActiveSection('attendance');
+              }}
               onRefresh={loadData}
             />
           )}
@@ -413,10 +470,13 @@ function ChurchApp() {
             <AttendanceView
               user={userProfile}
               serviceId={effectiveServiceId}
+              academicYears={bundle.academicYears}
               students={bundle.students}
               classes={bundle.classes}
               sessions={bundle.attendanceSessions}
               records={bundle.attendanceRecords}
+              initialDate={attendanceInitialDate}
+              onClearInitialDate={() => setAttendanceInitialDate(null)}
               onRefresh={loadData}
             />
           )}
@@ -530,7 +590,7 @@ function ChurchApp() {
             />
           )}
         </>
-      ) : null}
+      )}
     </AppShell>
   );
 }

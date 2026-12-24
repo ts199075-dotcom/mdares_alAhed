@@ -28,7 +28,7 @@ import { Avatar } from '../ui/Primitives';
 import { ChurchLogo } from '../ui/ChurchLogo';
 import { PWAInstallButton } from '../ui/PWAInstallButton';
 import type { NavSectionId, ServiceId, UserProfile } from '../../types';
-import { getRoleLabel, getServiceLabel } from '../../types';
+import { formatDisplayName, getRoleLabel, getServiceLabel } from '../../types';
 import { formatTodayArabic, hasPermission } from '../../lib/helpers';
 
 interface NavItem {
@@ -96,7 +96,7 @@ export function AppShell({
               ? [{ id: 'students' as NavSectionId, label: stuLabel, icon: <Users className="w-4 h-4" /> }]
               : []),
             { id: 'attendance', label: 'الحضور والغياب', icon: <CalendarCheck className="w-4 h-4" /> },
-            { id: 'preparations', label: 'التحضيرات الأسبوعية', icon: <BookOpen className="w-4 h-4" /> },
+            { id: 'preparations', label: 'التحضير وملفات PDF', icon: <BookOpen className="w-4 h-4" /> },
             { id: 'absences', label: 'طلبات الاعتذار', icon: <CalendarX2 className="w-4 h-4" /> },
             { id: 'followups', label: 'الافتقاد والمتابعة', icon: <HeartHandshake className="w-4 h-4" /> },
           ],
@@ -224,7 +224,9 @@ export function AppShell({
           <Avatar name={user.displayName} src={user.photoUrl} size="xl" />
         </div>
         <div>
-          <p className="font-bold text-sm text-[var(--text-primary)] truncate">{user.displayName}</p>
+          <p className="font-bold text-sm text-[var(--text-primary)] truncate">
+            {formatDisplayName(user.displayName, user.role, serviceId)}
+          </p>
           <p className="text-xs text-[var(--accent-text)] mt-0.5">
             {getRoleLabel(user.role, serviceId)} · {getServiceLabel(serviceId)}
           </p>
@@ -244,10 +246,10 @@ export function AppShell({
                 <button
                   key={item.id}
                   onClick={() => handleSelect(item.id)}
-                  className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 cursor-pointer ${
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer ${
                     active
-                      ? 'bg-[var(--accent)] text-white shadow-md'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)]'
+                      ? 'bg-[var(--accent)] text-white shadow-[0_8px_22px_var(--accent-glow)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] hover:-translate-x-0.5 hover:shadow-[0_4px_14px_rgba(0,0,0,0.28)]'
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
@@ -274,7 +276,7 @@ export function AppShell({
       <div className="p-3 border-t border-[var(--border-subtle)]">
         <button
           onClick={onLogout}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-medium text-rose-300 hover:bg-rose-500/12 transition-colors cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-medium text-rose-300 border border-transparent hover:border-rose-500/35 hover:bg-rose-500/15 hover:text-rose-200 hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(244,63,94,0.2)] transition-all duration-200 cursor-pointer active:scale-[0.98]"
         >
           <LogOut className="w-4 h-4" />
           <span>تسجيل الخروج</span>
@@ -342,7 +344,7 @@ export function AppShell({
             <PWAInstallButton variant="compact" />
             <button
               onClick={() => handleSelect('notifications')}
-              className="relative w-10 h-10 rounded-xl bg-[var(--surface-elevated)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+              className="relative w-10 h-10 rounded-xl bg-[var(--surface-elevated)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] hover:-translate-y-0.5 hover:shadow-[0_6px_18px_var(--accent-glow)] transition-all duration-200 cursor-pointer active:scale-[0.96]"
               aria-label="الإشعارات"
             >
               <Bell className="w-4 h-4" />

@@ -26,6 +26,7 @@ import type {
   CustomRegistrationField,
   FollowUpRecord,
   Preparation,
+  PreparationAttachment,
   PreparationComment,
   RegistrationRequest,
   RewardRecord,
@@ -257,6 +258,25 @@ export async function updateStudentStatus(
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `students/${student.id}`);
+  }
+}
+
+export async function deleteStudent(
+  student: Student,
+  actor: UserProfile
+): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'students', student.id));
+    await logActivity({
+      serviceId: student.serviceId,
+      actor,
+      action: 'حذف مخدوم نهائياً',
+      targetType: 'students',
+      targetId: student.id,
+      details: student.fullNameAr,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `students/${student.id}`);
   }
 }
 
@@ -537,6 +557,25 @@ export async function saveAcademicYear(
   }
 }
 
+export async function deleteAcademicYear(
+  yearDoc: AcademicYear,
+  actor: UserProfile
+): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'academicYears', yearDoc.id));
+    await logActivity({
+      serviceId: yearDoc.serviceId,
+      actor,
+      action: 'حذف عام دراسي',
+      targetType: 'academicYears',
+      targetId: yearDoc.id,
+      details: yearDoc.name,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `academicYears/${yearDoc.id}`);
+  }
+}
+
 export const DEFAULT_SERVICE_CLASSES: Array<{
   key: string;
   nameAr: string;
@@ -580,25 +619,26 @@ export async function ensureDefaultClasses(
         continue;
       }
       const ref = doc(db, 'classes', classId);
-      const snap = await getDoc(ref);
-      if (snap.exists()) continue;
-
-      await setDoc(ref, {
-        serviceId,
-        nameAr: def.nameAr,
-        stage: def.stage,
-        grade: def.grade,
-        academicYear: '2026-2027',
-        servantIds: [],
-        assistantServantIds: [],
-        meetingDay: 'الجمعة',
-        room: '',
-        notes: '',
-        isActive: true,
-        createdBy: actor.uid,
-        createdAt: nowIso(),
-        updatedAt: nowIso(),
-      });
+      await setDoc(
+        ref,
+        {
+          serviceId,
+          nameAr: def.nameAr,
+          stage: def.stage,
+          grade: def.grade,
+          academicYear: '2026-2027',
+          servantIds: [],
+          assistantServantIds: [],
+          meetingDay: 'الجمعة',
+          room: '',
+          notes: '',
+          isActive: true,
+          createdBy: actor.uid,
+          createdAt: nowIso(),
+          updatedAt: nowIso(),
+        },
+        { merge: true }
+      );
       createdCount += 1;
     }
 
@@ -660,7 +700,13 @@ export async function createOrGetAttendanceSession(
   title: string,
   academicYear: string,
   actor: UserProfile,
-  extras?: { lessonTitle?: string; lessonSummary?: string; photos?: string[]; notes?: string }
+  extras?: {
+    lessonTitle?: string;
+    lessonSummary?: string;
+    photos?: string[];
+    attachments?: PreparationAttachment[];
+    notes?: string;
+  }
 ): Promise<AttendanceSession> {
   const sessionId = sanitizeId(`${serviceId}_${date}`);
   const ref = doc(db, 'attendanceSessions', sessionId);
@@ -674,6 +720,7 @@ export async function createOrGetAttendanceSession(
           ...(extras?.lessonTitle !== undefined ? { lessonTitle: extras.lessonTitle } : {}),
           ...(extras?.lessonSummary !== undefined ? { lessonSummary: extras.lessonSummary } : {}),
           ...(extras?.photos !== undefined ? { photos: extras.photos.slice(0, 8) } : {}),
+          ...(extras?.attachments !== undefined ? { attachments: extras.attachments.slice(0, 10) } : {}),
           ...(extras?.notes !== undefined ? { notes: extras.notes } : {}),
           updatedAt: nowIso(),
         };
@@ -689,6 +736,7 @@ export async function createOrGetAttendanceSession(
       lessonTitle: extras?.lessonTitle || '',
       lessonSummary: extras?.lessonSummary || '',
       photos: extras?.photos ? extras.photos.slice(0, 8) : [],
+      attachments: extras?.attachments ? extras.attachments.slice(0, 10) : [],
       academicYear,
       notes: extras?.notes || '',
       createdBy: actor.uid,
@@ -718,6 +766,7 @@ export async function updateAttendanceSessionDetails(
     lessonTitle?: string;
     lessonSummary?: string;
     photos?: string[];
+    attachments?: PreparationAttachment[];
     notes?: string;
   },
   actor: UserProfile
@@ -733,6 +782,7 @@ export async function updateAttendanceSessionDetails(
         lessonTitle: updates.lessonTitle ?? session.lessonTitle ?? '',
         lessonSummary: updates.lessonSummary ?? session.lessonSummary ?? '',
         photos: (updates.photos ?? session.photos ?? []).slice(0, 8),
+        attachments: (updates.attachments ?? session.attachments ?? []).slice(0, 10),
         notes: updates.notes ?? session.notes ?? '',
         updatedAt: nowIso(),
       },
@@ -741,7 +791,7 @@ export async function updateAttendanceSessionDetails(
     await logActivity({
       serviceId,
       actor,
-      action: 'تحديث تفاصيل وصور يوم الخدمة',
+      action: 'تحديث تفاصيل وصور وملفات يوم الخدمة',
       targetType: 'attendanceSessions',
       targetId: session.id,
       details: `${session.date} — ${updates.lessonTitle || session.title}`,
@@ -932,6 +982,25 @@ export async function fetchPreparationComments(prepId: string): Promise<Preparat
   }
 }
 
+export async function deletePreparation(
+  prep: Preparation,
+  actor: UserProfile
+): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'preparations', prep.id));
+    await logActivity({
+      serviceId: prep.serviceId,
+      actor,
+      action: 'حذف تحضير أسبوعي',
+      targetType: 'preparations',
+      targetId: prep.id,
+      details: prep.title,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `preparations/${prep.id}`);
+  }
+}
+
 export async function submitAbsenceRequest(
   data: Omit<AbsenceRequest, 'id' | 'status' | 'createdAt'>,
   actor: UserProfile
@@ -1118,6 +1187,12 @@ export async function markAllNotificationsRead(notifications: AppNotification[])
 
 export async function fetchServiceDashboardBundle(serviceId: ServiceId, user: UserProfile) {
   const isStaff = user.role === 'admin' || user.role === 'assistant' || user.role === 'servant';
+  const safeList = <T extends { id: string }>(col: string, maxItems: number) =>
+    fetchServiceCollection<T>(col, serviceId, maxItems).catch((err) => {
+      console.warn(`Skipped collection ${col} for ${serviceId}:`, err);
+      return [] as T[];
+    });
+
   const [
     students,
     servants,
@@ -1138,24 +1213,24 @@ export async function fetchServiceDashboardBundle(serviceId: ServiceId, user: Us
     customFields,
   ] = await Promise.all([
     isStaff
-      ? fetchServiceCollection<Student>('students', serviceId, 300)
+      ? safeList<Student>('students', 300)
       : getDocs(query(collection(db, 'students'), where('serviceId', '==', serviceId), where('userId', '==', user.uid), limit(5)))
           .then((s) => s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Student, 'id'>) })))
           .catch(() => [] as Student[]),
-    isStaff ? fetchServiceCollection<Servant>('servants', serviceId, 150) : Promise.resolve([] as Servant[]),
-    user.role === 'admin' ? fetchServiceCollection<Assistant>('assistants', serviceId, 50) : Promise.resolve([] as Assistant[]),
-    fetchServiceCollection<ServiceClass>('classes', serviceId, 80),
-    fetchServiceCollection<AcademicYear>('academicYears', serviceId, 30),
-    fetchServiceCollection<AttendanceSession>('attendanceSessions', serviceId, 300),
-    fetchServiceCollection<AttendanceRecord>('attendanceRecords', serviceId, 2000).catch(() => [] as AttendanceRecord[]),
-    isStaff ? fetchServiceCollection<Preparation>('preparations', serviceId, 300) : Promise.resolve([] as Preparation[]),
-    isStaff ? fetchServiceCollection<AbsenceRequest>('absenceRequests', serviceId, 150) : Promise.resolve([] as AbsenceRequest[]),
-    fetchServiceCollection<Announcement>('announcements', serviceId, 120),
-    isStaff ? fetchServiceCollection<RegistrationRequest>('registrationRequests', serviceId, 200) : Promise.resolve([] as RegistrationRequest[]),
-    isStaff ? fetchServiceCollection<RewardRecord>('rewards', serviceId, 250) : Promise.resolve([] as RewardRecord[]),
-    isStaff ? fetchServiceCollection<FollowUpRecord>('followUps', serviceId, 500).catch(() => [] as FollowUpRecord[]) : Promise.resolve([] as FollowUpRecord[]),
+    isStaff ? safeList<Servant>('servants', 150) : Promise.resolve([] as Servant[]),
+    user.role === 'admin' ? safeList<Assistant>('assistants', 50) : Promise.resolve([] as Assistant[]),
+    safeList<ServiceClass>('classes', 80),
+    safeList<AcademicYear>('academicYears', 30),
+    safeList<AttendanceSession>('attendanceSessions', 300),
+    safeList<AttendanceRecord>('attendanceRecords', 2000),
+    isStaff ? safeList<Preparation>('preparations', 300) : Promise.resolve([] as Preparation[]),
+    isStaff ? safeList<AbsenceRequest>('absenceRequests', 150) : Promise.resolve([] as AbsenceRequest[]),
+    safeList<Announcement>('announcements', 120),
+    isStaff ? safeList<RegistrationRequest>('registrationRequests', 200) : Promise.resolve([] as RegistrationRequest[]),
+    isStaff ? safeList<RewardRecord>('rewards', 250) : Promise.resolve([] as RewardRecord[]),
+    isStaff ? safeList<FollowUpRecord>('followUps', 500) : Promise.resolve([] as FollowUpRecord[]),
     user.role === 'admin' || user.role === 'assistant'
-      ? fetchServiceCollection<ActivityLog>('activityLogs', serviceId, 200).catch(() => [] as ActivityLog[])
+      ? safeList<ActivityLog>('activityLogs', 200)
       : Promise.resolve([] as ActivityLog[]),
     getDocs(query(collection(db, 'notifications'), where('serviceId', '==', serviceId), where('recipientUid', '==', user.uid), limit(100)))
       .then((s) => s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AppNotification, 'id'>) })))

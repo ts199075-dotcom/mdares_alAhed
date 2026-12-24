@@ -24,9 +24,9 @@ export function getAssignedAdminService(email?: string | null): 'boys' | 'girls'
 
 export function getAssignedAdminName(email?: string | null): string {
   const key = email?.trim().toLowerCase();
-  if (key === 'romany@gmail.com') return 'أ. روماني';
-  if (key === 'catrin@gmail.com') return 'أ. كاترين';
-  return 'أمين الخدمة';
+  if (key === 'romany@gmail.com') return 'باصون روماني';
+  if (key === 'catrin@gmail.com') return 'تاسوني كاترين';
+  return 'باصون أمين الخدمة';
 }
 
 export enum OperationType {

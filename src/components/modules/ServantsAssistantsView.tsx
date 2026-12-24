@@ -24,7 +24,7 @@ import type {
   ServiceId,
   UserProfile,
 } from '../../types';
-import { ALL_PERMISSIONS, getServantTerm } from '../../types';
+import { ALL_PERMISSIONS, formatDisplayName, getServantTerm } from '../../types';
 
 export function ServantsView({
   user,
@@ -151,7 +151,9 @@ export function ServantsView({
                 <div className="flex items-center gap-3 min-w-0">
                   <Avatar name={s.fullNameAr} src={s.photoUrl} size="lg" />
                   <div className="min-w-0">
-                    <h3 className="font-bold text-sm truncate">{s.fullNameAr}</h3>
+                    <h3 className="font-bold text-sm truncate">
+                      {formatDisplayName(s.fullNameAr, 'servant', serviceId)}
+                    </h3>
                     <p className="text-xs text-[var(--text-secondary)] truncate">{s.responsibilities || 'مسؤولية عامة'}</p>
                   </div>
                 </div>
@@ -346,7 +348,9 @@ export function AssistantsView({
                 <div className="flex items-center gap-3 min-w-0">
                   <Avatar name={a.fullNameAr} src={a.photoUrl} size="md" />
                   <div className="min-w-0">
-                    <h3 className="font-bold text-base truncate">{a.fullNameAr}</h3>
+                    <h3 className="font-bold text-base truncate">
+                      {formatDisplayName(a.fullNameAr, 'assistant', serviceId)}
+                    </h3>
                     <p className="text-xs text-[var(--text-secondary)] truncate" dir="ltr">{a.email}</p>
                   </div>
                 </div>

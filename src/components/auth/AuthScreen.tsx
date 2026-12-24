@@ -401,24 +401,24 @@ export function AuthScreen({
                   <button
                     type="button"
                     onClick={() => handleSelectGender('male')}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`py-2.5 px-3 rounded-xl text-xs font-semibold border transition-all duration-200 cursor-pointer whitespace-nowrap hover:-translate-y-0.5 active:scale-[0.98] ${
                       serviceId === 'boys'
-                        ? 'bg-blue-600/20 border-blue-400/60 text-blue-200'
-                        : 'bg-[var(--canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-white'
+                        ? 'bg-blue-600/20 border-blue-400/60 text-blue-200 shadow-[0_6px_18px_-8px_rgba(59,130,246,0.6)]'
+                        : 'bg-[var(--canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-white hover:border-blue-400/40 hover:bg-blue-500/10'
                     }`}
                   >
-                    {registerRole === 'servant' ? 'ذكر (خادم)' : 'ولد (مخدوم)'}
+                    {registerRole === 'servant' ? 'ذكر (باصون)' : 'ولد (مخدوم)'}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSelectGender('female')}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`py-2.5 px-3 rounded-xl text-xs font-semibold border transition-all duration-200 cursor-pointer whitespace-nowrap hover:-translate-y-0.5 active:scale-[0.98] ${
                       serviceId === 'girls'
-                        ? 'bg-fuchsia-600/20 border-fuchsia-400/60 text-fuchsia-200'
-                        : 'bg-[var(--canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-white'
+                        ? 'bg-fuchsia-600/20 border-fuchsia-400/60 text-fuchsia-200 shadow-[0_6px_18px_-8px_rgba(217,70,239,0.6)]'
+                        : 'bg-[var(--canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-white hover:border-fuchsia-400/40 hover:bg-fuchsia-500/10'
                     }`}
                   >
-                    {registerRole === 'servant' ? 'أنثى (خادمة)' : 'بنت (مخدومة)'}
+                    {registerRole === 'servant' ? 'أنثى (تاسوني)' : 'بنت (مخدومة)'}
                   </button>
                 </div>
                 <p className="text-[11px] text-[var(--accent-text)]">
@@ -437,7 +437,7 @@ export function AuthScreen({
             {tab === 'login' && (
               <form onSubmit={handleEmailLogin} className="space-y-4">
                 <p className="text-xs text-[var(--text-secondary)]">
-                  دخول موحد لـ <strong>أمين الخدمة</strong>، <strong>الخدام</strong>، و<strong>المخدومين</strong> — كل حساب يدخل تلقائياً إلى خدمته وصلاحياته المعزولة فقط.
+                  دخول موحد لـ <strong>باصون</strong>، <strong>تاسوني</strong>، و<strong>المخدومين</strong> — كل حساب يدخل تلقائياً إلى خدمته وصلاحياته المعزولة فقط.
                 </p>
                 <Field label="البريد الإلكتروني" required>
                   <Input
@@ -484,7 +484,7 @@ export function AuthScreen({
                     onClick={() => setEmail(serviceId === 'boys' ? 'romany@gmail.com' : 'catrin@gmail.com')}
                     className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                   >
-                    تعبئة بريد الأمين
+                    {serviceId === 'boys' ? 'تعبئة بريد باصون' : 'تعبئة بريد تاسوني'}
                   </button>
                 </div>
 
@@ -525,10 +525,10 @@ export function AuthScreen({
                   <button
                     type="button"
                     onClick={() => setRegisterRole('student')}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-semibold border flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+                    className={`py-2.5 px-3 rounded-xl text-xs font-semibold border flex items-center justify-center gap-2 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${
                       registerRole === 'student'
-                        ? 'bg-[var(--accent-soft)] border-[var(--border-strong)] text-[var(--text-primary)]'
-                        : 'bg-[var(--canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                        ? 'bg-[var(--accent-soft)] border-[var(--border-strong)] text-[var(--text-primary)] shadow-[0_6px_18px_-8px_var(--accent-glow)]'
+                        : 'bg-[var(--canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
                     }`}
                   >
                     <Users className="w-4 h-4" />
@@ -537,14 +537,14 @@ export function AuthScreen({
                   <button
                     type="button"
                     onClick={() => setRegisterRole('servant')}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-semibold border flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+                    className={`py-2.5 px-3 rounded-xl text-xs font-semibold border flex items-center justify-center gap-2 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${
                       registerRole === 'servant'
-                        ? 'bg-[var(--accent-soft)] border-[var(--border-strong)] text-[var(--text-primary)]'
-                        : 'bg-[var(--canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                        ? 'bg-[var(--accent-soft)] border-[var(--border-strong)] text-[var(--text-primary)] shadow-[0_6px_18px_-8px_var(--accent-glow)]'
+                        : 'bg-[var(--canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
                     }`}
                   >
                     <UserCheck className="w-4 h-4" />
-                    <span>{serviceId === 'boys' ? 'خادم جديد' : 'خادمة جديدة'}</span>
+                    <span>{serviceId === 'boys' ? 'باصون جديد' : 'تاسوني جديدة'}</span>
                   </button>
                 </div>
 

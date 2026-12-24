@@ -64,6 +64,8 @@ export function hasPermission(user: UserProfile | null, perm: PermissionKey): bo
   if (user.role === 'servant') {
     const servantAllowed: PermissionKey[] = [
       'view_students',
+      'edit_students',
+      'archive_students',
       'manage_attendance',
       'manage_preparations',
       'manage_followups',
@@ -72,7 +74,10 @@ export function hasPermission(user: UserProfile | null, perm: PermissionKey): bo
       servantAllowed.includes(perm) &&
       (Array.isArray(user.permissions) && user.permissions.includes(perm)
         ? true
-        : perm === 'view_students' || perm === 'manage_preparations')
+        : perm === 'view_students' ||
+          perm === 'edit_students' ||
+          perm === 'archive_students' ||
+          perm === 'manage_preparations')
     );
   }
   return false;
@@ -316,6 +321,54 @@ export function getWeekOfMonth(dateStr: string): number {
   return Math.min(5, Math.floor((day - 1) / 7) + 1);
 }
 
+export interface FridayInfo {
+  date: string;
+  year: number;
+  month: number;
+  day: number;
+  monthName: string;
+  weekOfMonth: number;
+}
+
+export function getFridaysOfYear(year: number): FridayInfo[] {
+  const fridays: FridayInfo[] = [];
+  const d = new Date(Date.UTC(year, 0, 1));
+  // Move to the first Friday (UTC day 5)
+  while (d.getUTCDay() !== 5) {
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  while (d.getUTCFullYear() === year) {
+    const m = d.getUTCMonth() + 1;
+    const day = d.getUTCDate();
+    const date = `${year}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const monthName = ARABIC_MONTHS[m - 1]?.name || '';
+    fridays.push({
+      date,
+      year,
+      month: m,
+      day,
+      monthName,
+      weekOfMonth: Math.min(5, Math.floor((day - 1) / 7) + 1),
+    });
+    d.setUTCDate(d.getUTCDate() + 7);
+  }
+  return fridays;
+}
+
+export function getClosestFridayISO(referenceDateISO?: string): string {
+  const base = referenceDateISO || getTodayISO();
+  const [y, m, day] = base.split('-').map(Number);
+  const d = new Date(Date.UTC(y, (m || 1) - 1, day || 1));
+  const dow = d.getUTCDay();
+  // Walk back to the most recent Friday (if today is Friday, keep today)
+  const diff = (dow - 5 + 7) % 7;
+  d.setUTCDate(d.getUTCDate() - diff);
+  const ry = d.getUTCFullYear();
+  const rm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const rd = String(d.getUTCDate()).padStart(2, '0');
+  return `${ry}-${rm}-${rd}`;
+}
+
 export function getCurrentTimeHHMM(): string {
   const now = new Date();
   const h = String(now.getHours()).padStart(2, '0');
@@ -389,4 +442,38 @@ export function isSafeImageUrl(url?: string): boolean {
     trimmed.startsWith('data:image/webp;base64,')
   );
 }
+
+export function isSafeAttachmentUrl(url?: string): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('/') ||
+    trimmed.startsWith('data:application/pdf;base64,') ||
+    trimmed.startsWith('data:image/jpeg;base64,') ||
+    trimmed.startsWith('data:image/png;base64,') ||
+    trimmed.startsWith('data:image/webp;base64,')
+  ) {
+    return trimmed;
+  }
+  return null;
+}
+
+export function formatFileSize(bytes?: number): string {
+  if (!bytes || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} بايت`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} كيلوبايت`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} ميجابايت`;
+}
+
+export function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('تعذر قراءة الملف'));
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsDataURL(file);
+  });
+}
+
 

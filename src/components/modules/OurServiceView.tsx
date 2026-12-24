@@ -8,6 +8,9 @@ import {
   CheckCircle2,
   ChevronLeft,
   Clock,
+  Download,
+  ExternalLink,
+  FileText,
   FolderOpen,
   Heart,
   HeartHandshake,
@@ -33,14 +36,16 @@ import {
   Textarea,
   useToast,
 } from '../ui/Primitives';
-import { saveAcademicYear, updateAttendanceSessionDetails } from '../../lib/db';
+import { deleteAcademicYear, saveAcademicYear, updateAttendanceSessionDetails } from '../../lib/db';
 import {
   ARABIC_MONTHS,
   WEEK_LABELS_AR,
   compressImageToDataUrl,
   formatArabicDate,
+  formatFileSize,
   formatTimeArabic,
   getWeekOfMonth,
+  isSafeAttachmentUrl,
   isSafeImageUrl,
 } from '../../lib/helpers';
 import type {
@@ -66,7 +71,7 @@ interface OurServiceViewProps {
   records: AttendanceRecord[];
   preparations: Preparation[];
   followUps: FollowUpRecord[];
-  onOpenAttendanceDate?: () => void;
+  onOpenAttendanceDate?: (date?: string) => void;
   onRefresh: () => Promise<void>;
 }
 
@@ -94,7 +99,9 @@ export function OurServiceView({
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
 
   const [addYearOpen, setAddYearOpen] = useState(false);
-  const [newYearValue, setNewYearValue] = useState(String(new Date().getFullYear() + 1));
+  const [newYearValue, setNewYearValue] = useState(String(new Date().getFullYear()));
+  const [confirmDeleteYear, setConfirmDeleteYear] = useState<string | null>(null);
+  const [deletingYear, setDeletingYear] = useState(false);
 
   // Edit day details & photos modal
   const [editDayOpen, setEditDayOpen] = useState(false);
@@ -110,26 +117,51 @@ export function OurServiceView({
   const classMap = useMemo(() => new Map(classes.map((c) => [c.id, c.nameAr])), [classes]);
   const activeStudents = useMemo(() => students.filter((s) => s.status === 'active'), [students]);
 
-  // Build sorted unique list of years (from real DB records + academicYears + current year)
+  // Strict per-service years ONLY (never auto-inject a shared year across Boys and Girls!)
+  const serviceAcademicYears = useMemo(
+    () => academicYears.filter((y) => y.serviceId === serviceId),
+    [academicYears, serviceId]
+  );
+
   const years = useMemo(() => {
     const set = new Set<string>();
-    set.add(String(new Date().getFullYear()));
-    for (const y of academicYears) {
+    for (const y of serviceAcademicYears) {
       const m = y.name.match(/\b(20\d{2})\b/);
       if (m) set.add(m[1]);
       else if (/^\d{4}$/.test(y.name.trim())) set.add(y.name.trim());
     }
     for (const s of sessions) {
-      if (/^\d{4}/.test(s.date)) set.add(s.date.slice(0, 4));
+      if (s.serviceId === serviceId && /^\d{4}/.test(s.date)) set.add(s.date.slice(0, 4));
     }
     for (const p of preparations) {
-      if (/^\d{4}/.test(p.serviceDate)) set.add(p.serviceDate.slice(0, 4));
+      if (p.serviceId === serviceId && /^\d{4}/.test(p.serviceDate)) set.add(p.serviceDate.slice(0, 4));
     }
     for (const f of followUps) {
-      if (/^\d{4}/.test(f.followUpDate)) set.add(f.followUpDate.slice(0, 4));
+      if (f.serviceId === serviceId && /^\d{4}/.test(f.followUpDate)) set.add(f.followUpDate.slice(0, 4));
     }
     return Array.from(set).sort((a, b) => b.localeCompare(a));
-  }, [academicYears, sessions, preparations, followUps]);
+  }, [serviceAcademicYears, sessions, preparations, followUps, serviceId]);
+
+  const getMatchingYearDocs = (yr: string) =>
+    serviceAcademicYears.filter((y) => y.name.trim() === yr || y.name.includes(yr));
+
+  const handleConfirmDeleteYear = async () => {
+    if (!confirmDeleteYear) return;
+    setDeletingYear(true);
+    try {
+      const docs = getMatchingYearDocs(confirmDeleteYear);
+      for (const d of docs) {
+        await deleteAcademicYear(d, user);
+      }
+      showToast(`تم حذف سنة ${confirmDeleteYear} من ${serviceId === 'boys' ? 'خدمة الأولاد' : 'خدمة البنات'} فقط`);
+      setConfirmDeleteYear(null);
+      await onRefresh();
+    } catch {
+      showToast('تعذر حذف السنة، تأكد من الصلاحيات', 'error');
+    } finally {
+      setDeletingYear(false);
+    }
+  };
 
   const handleAddYear = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -333,72 +365,112 @@ export function OurServiceView({
 
         {renderBreadcrumb()}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {years.map((yr) => {
-            const yrSessions = sessionsInYear(yr);
-            const yrPreps = prepsInYear(yr);
-            const yrFollowUps = followUpsInYear(yr);
-            const yrPhotos = yrSessions.reduce((sum, s) => sum + (s.photos?.length || 0), 0);
-            const yrRecords = records.filter((r) => r.date.startsWith(yr));
-            const avgPct =
-              yrRecords.length > 0
-                ? Math.round((yrRecords.filter((r) => r.servicePresent).length / yrRecords.length) * 100)
-                : 0;
+        {years.length === 0 ? (
+          <EmptyState
+            icon={<FolderOpen className="w-7 h-7" />}
+            title={`لا توجد سنوات مضافة لـ ${serviceId === 'boys' ? 'خدمة الأولاد' : 'خدمة البنات'} بعد`}
+            description="كل خدمة مستقلة تماماً عن الأخرى — عند إضافة سنة هنا لن تظهر في الخدمة الأخرى."
+            action={
+              canAddYear ? (
+                <Button onClick={() => setAddYearOpen(true)}>
+                  <Plus className="w-4 h-4" />
+                  <span>إضافة أول سنة</span>
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {years.map((yr) => {
+              const yrSessions = sessionsInYear(yr);
+              const yrPreps = prepsInYear(yr);
+              const yrFollowUps = followUpsInYear(yr);
+              const yrPhotos = yrSessions.reduce((sum, s) => sum + (s.photos?.length || 0), 0);
+              const yrRecords = records.filter((r) => r.date.startsWith(yr));
+              const avgPct =
+                yrRecords.length > 0
+                  ? Math.round((yrRecords.filter((r) => r.servicePresent).length / yrRecords.length) * 100)
+                  : 0;
+              const deletableDocs = getMatchingYearDocs(yr);
 
-            return (
-              <button
-                key={yr}
-                type="button"
-                onClick={() => setSelectedYear(yr)}
-                className="surface-card rounded-3xl p-6 text-right hover:border-[var(--border-strong)] transition-all duration-150 cursor-pointer flex flex-col gap-5 group"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-text)] flex items-center justify-center shrink-0">
-                    <FolderOpen className="w-6 h-6" />
+              return (
+                <div
+                  key={yr}
+                  className="surface-card rounded-3xl p-6 text-right hover:border-[var(--border-strong)] hover:-translate-y-0.5 hover:shadow-[0_12px_28px_var(--accent-glow)] transition-all duration-200 flex flex-col gap-5 group relative"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSelectedYear(yr)}
+                    className="text-right flex flex-col gap-5 cursor-pointer w-full"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="w-12 h-12 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-text)] flex items-center justify-center shrink-0">
+                        <FolderOpen className="w-6 h-6" />
+                      </div>
+                      <span className="font-mono text-2xl font-extrabold tabular-nums text-[var(--text-primary)] group-hover:text-[var(--accent-text)] transition-colors">
+                        {yr}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5 text-xs">
+                      <div className="surface-elevated rounded-xl p-2.5">
+                        <span className="text-[var(--text-muted)] block">الاجتماعات</span>
+                        <span className="font-mono font-bold text-base tabular-nums">{yrSessions.length}</span>
+                      </div>
+                      <div className="surface-elevated rounded-xl p-2.5">
+                        <span className="text-[var(--text-muted)] block">متوسط الحضور</span>
+                        <span className="font-mono font-bold text-base tabular-nums text-emerald-400">{avgPct}%</span>
+                      </div>
+                      <div className="surface-elevated rounded-xl p-2.5">
+                        <span className="text-[var(--text-muted)] block">التحضيرات</span>
+                        <span className="font-mono font-bold text-base tabular-nums">{yrPreps.length}</span>
+                      </div>
+                      <div className="surface-elevated rounded-xl p-2.5">
+                        <span className="text-[var(--text-muted)] block">الصور / الافتقاد</span>
+                        <span className="font-mono font-bold text-base tabular-nums">
+                          {yrPhotos} / {yrFollowUps.length}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+
+                  <div className="flex items-center justify-between text-xs text-[var(--accent-text)] font-medium pt-2 border-t border-[var(--border-subtle)]">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedYear(yr)}
+                      className="inline-flex items-center gap-1 cursor-pointer hover:underline"
+                    >
+                      <span>فتح شهور السنة (1 إلى 12)</span>
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    {canAddYear && deletableDocs.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteYear(yr)}
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/12 transition-colors cursor-pointer"
+                        title={`حذف سنة ${yr} من هذه الخدمة فقط`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
-                  <span className="font-mono text-2xl font-extrabold tabular-nums text-[var(--text-primary)] group-hover:text-[var(--accent-text)] transition-colors">
-                    {yr}
-                  </span>
                 </div>
+              );
+            })}
+          </div>
+        )}
 
-                <div className="grid grid-cols-2 gap-2.5 text-xs">
-                  <div className="surface-elevated rounded-xl p-2.5">
-                    <span className="text-[var(--text-muted)] block">الاجتماعات</span>
-                    <span className="font-mono font-bold text-base tabular-nums">{yrSessions.length}</span>
-                  </div>
-                  <div className="surface-elevated rounded-xl p-2.5">
-                    <span className="text-[var(--text-muted)] block">متوسط الحضور</span>
-                    <span className="font-mono font-bold text-base tabular-nums text-emerald-400">{avgPct}%</span>
-                  </div>
-                  <div className="surface-elevated rounded-xl p-2.5">
-                    <span className="text-[var(--text-muted)] block">التحضيرات</span>
-                    <span className="font-mono font-bold text-base tabular-nums">{yrPreps.length}</span>
-                  </div>
-                  <div className="surface-elevated rounded-xl p-2.5">
-                    <span className="text-[var(--text-muted)] block">الصور / الافتقاد</span>
-                    <span className="font-mono font-bold text-base tabular-nums">
-                      {yrPhotos} / {yrFollowUps.length}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-xs text-[var(--accent-text)] font-medium pt-1 border-t border-[var(--border-subtle)]">
-                  <span>فتح شهور السنة (1 إلى 12)</span>
-                  <ChevronLeft className="w-4 h-4" />
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        <Modal open={addYearOpen} onClose={() => setAddYearOpen(false)} title="إضافة سنة خدمة جديدة" maxWidth="max-w-sm">
+        <Modal open={addYearOpen} onClose={() => setAddYearOpen(false)} title={`إضافة سنة إلى ${serviceId === 'boys' ? 'خدمة الأولاد' : 'خدمة البنات'}`} maxWidth="max-w-sm">
           <form onSubmit={handleAddYear} className="space-y-4">
-            <Field label="السنة (مثال: 2027)" required>
+            <p className="text-xs text-[var(--text-secondary)]">
+              ستُضاف هذه السنة في <strong>{serviceId === 'boys' ? 'خدمة الأولاد' : 'خدمة البنات'} فقط</strong> ولا تظهر في الخدمة الأخرى.
+            </p>
+            <Field label="السنة (مثال: 2026)" required>
               <Input
                 required
                 value={newYearValue}
                 onChange={(e) => setNewYearValue(e.target.value)}
-                placeholder="2027"
+                placeholder="2026"
                 dir="ltr"
                 className="text-right font-mono"
               />
@@ -408,6 +480,29 @@ export function OurServiceView({
               <Button type="submit">إضافة</Button>
             </div>
           </form>
+        </Modal>
+
+        <Modal
+          open={Boolean(confirmDeleteYear)}
+          onClose={() => !deletingYear && setConfirmDeleteYear(null)}
+          title={`تأكيد حذف سنة ${confirmDeleteYear || ''}`}
+          maxWidth="max-w-sm"
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+              سيتم حذف سنة <strong className="text-[var(--text-primary)]">{confirmDeleteYear}</strong> من{' '}
+              <strong>{serviceId === 'boys' ? 'خدمة الأولاد' : 'خدمة البنات'} فقط</strong> ولن تتأثر الخدمة الأخرى.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" disabled={deletingYear} onClick={() => setConfirmDeleteYear(null)}>
+                إلغاء
+              </Button>
+              <Button variant="danger" disabled={deletingYear} onClick={handleConfirmDeleteYear}>
+                <Trash2 className="w-4 h-4" />
+                <span>{deletingYear ? 'جاري الحذف...' : 'حذف السنة'}</span>
+              </Button>
+            </div>
+          </div>
         </Modal>
       </div>
     );
@@ -604,6 +699,12 @@ export function OurServiceView({
         subtitle="كل ما حدث في هذا الأسبوع: الحاضرون، الغائبون، الدرس المشروح، الصور، والافتقادات"
         action={
           <div className="flex flex-wrap gap-2">
+            {activeSession && onOpenAttendanceDate && (
+              <Button variant="secondary" size="sm" onClick={() => onOpenAttendanceDate(activeSession.date)}>
+                <CalendarCheck className="w-4 h-4" />
+                <span>فتح الجمعة في الحضور</span>
+              </Button>
+            )}
             {activeSession && canEdit && (
               <Button variant="primary" size="sm" onClick={() => openEditDay(activeSession)}>
                 <Camera className="w-4 h-4" />
@@ -680,7 +781,15 @@ export function OurServiceView({
           description="عندما يسجل الخادم الحضور والغياب لأي يوم في هذا الأسبوع سيظهر هنا تلقائياً بالكامل."
           action={
             onOpenAttendanceDate ? (
-              <Button onClick={onOpenAttendanceDate}>
+              <Button
+                onClick={() =>
+                  onOpenAttendanceDate(
+                    `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(
+                      Math.min(28, (selectedWeek - 1) * 7 + 1)
+                    ).padStart(2, '0')}`
+                  )
+                }
+              >
                 <Plus className="w-4 h-4" />
                 <span>الذهاب لتسجيل الحضور</span>
               </Button>
@@ -765,6 +874,51 @@ export function OurServiceView({
                 <img src={src} alt={`صورة الخدمة ${idx + 1}`} className="w-full h-full object-cover" />
               </button>
             ))}
+          </div>
+        )}
+
+        {activeSession?.attachments && activeSession.attachments.length > 0 && (
+          <div className="pt-4 border-t border-[var(--border-subtle)] space-y-2.5">
+            <h4 className="text-xs font-bold text-[var(--text-secondary)] flex items-center gap-1.5">
+              <FileText className="w-4 h-4 text-amber-400" />
+              <span>ملفات PDF ومرفقات اليوم ({activeSession.attachments.length})</span>
+            </h4>
+            <div className="flex flex-wrap gap-2">
+              {activeSession.attachments.map((att, idx) => {
+                const href = isSafeAttachmentUrl(att.url);
+                if (!href) return null;
+                const isDataUrl = href.startsWith('data:');
+                return (
+                  <a
+                    key={`${att.name}-${idx}`}
+                    href={href}
+                    download={isDataUrl ? att.name : undefined}
+                    target={isDataUrl ? undefined : '_blank'}
+                    rel={isDataUrl ? undefined : 'noopener noreferrer'}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--text-primary)] transition-all duration-200 max-w-full"
+                  >
+                    {att.type === 'pdf' ? (
+                      <FileText className="w-4 h-4 text-rose-400 shrink-0" />
+                    ) : att.type === 'image' ? (
+                      <ImageIcon className="w-4 h-4 text-emerald-400 shrink-0" />
+                    ) : (
+                      <ExternalLink className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
+                    )}
+                    <span className="truncate max-w-[200px]">{att.name}</span>
+                    {att.sizeBytes ? (
+                      <span className="text-[10px] text-[var(--text-muted)] shrink-0">
+                        ({formatFileSize(att.sizeBytes)})
+                      </span>
+                    ) : null}
+                    {isDataUrl ? (
+                      <Download className="w-3.5 h-3.5 text-[var(--accent-text)] shrink-0" />
+                    ) : (
+                      <ExternalLink className="w-3.5 h-3.5 text-[var(--accent-text)] shrink-0" />
+                    )}
+                  </a>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
